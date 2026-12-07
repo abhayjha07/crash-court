@@ -11,7 +11,7 @@ export function SeedBadge({
   difficulty: Difficulty;
 }) {
   return (
-    <span className="inline-flex items-center rounded border border-[#1F2937] bg-[#0B0F14] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#94A3B8]">
+    <span className="inline-flex items-center rounded-[2px] border border-[#B5842A] bg-[#F3DFAD] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#2B2118]">
       SEED #{seed} · {difficulty.toUpperCase()}
     </span>
   );
@@ -79,22 +79,22 @@ export function CopyCaseLinkButton({
       onClick={() => {
         void handleCopy();
       }}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded border transition-colors ${
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border transition-colors ${
         compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
-      } font-medium ${
+      } font-mono font-semibold ${
         copied
-          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400'
-          : 'border-[#1F2937] bg-[#0B0F14] text-[#94A3B8] hover:border-[#38BDF8]/50 hover:text-[#E5E7EB]'
+          ? 'border-[#5E7F5A] bg-[#5E7F5A]/15 text-[#3B5937]'
+          : 'border-[#B5842A] bg-[#F2E9D5] text-[#2B2118] hover:border-[#2B2118] hover:bg-[#F3DFAD]'
       }`}
     >
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5" />
+          <Check className="h-3.5 w-3.5 text-[#5E7F5A]" />
           <span>Copied</span>
         </>
       ) : (
         <>
-          <Link2 className="h-3.5 w-3.5" />
+          <Link2 className="h-3.5 w-3.5 text-[#B5842A]" />
           <span>{label}</span>
         </>
       )}

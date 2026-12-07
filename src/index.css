@@ -142,6 +142,22 @@
   }
 }
 
+/* Wooden Field Desk backdrop using subtle layered gradients (no external images) */
+.desk-surface {
+  background-color: var(--desk-bg);
+  background-image:
+    radial-gradient(ellipse at 18% 12%, rgba(217, 164, 65, 0.08) 0%, transparent 46%),
+    radial-gradient(ellipse at 85% 82%, rgba(228, 87, 46, 0.05) 0%, transparent 42%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23w)' opacity='0.032'/%3E%3C/svg%3E");
+}
+
 /* Flying clue tag animation toward bottom-left Evidence Bag */
 @keyframes fly-to-bag {
   0% {
@@ -150,17 +166,47 @@
   }
   65% {
     opacity: 0.95;
-    transform: translate3d(calc(var(--fly-dx, -320px) * 0.72), calc(var(--fly-dy, 220px) * 0.55), 0)
+    transform: translate3d(calc(var(--fly-x, -320px) * 0.72), calc(var(--fly-y, 220px) * 0.55), 0)
       scale(0.92) rotate(-8deg);
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--fly-dx, -420px), var(--fly-dy, 300px), 0) scale(0.45) rotate(-14deg);
+    transform: translate3d(var(--fly-x, -420px), var(--fly-y, 300px), 0) scale(0.45) rotate(-14deg);
   }
 }
 
 .animate-fly-to-bag {
   animation: fly-to-bag 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Crisp rubber-stamp slam animation for Verdict filing */
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-14deg);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-6deg);
+  }
+  78% {
+    transform: scale(1.03) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stamp-slam 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fly-to-bag,
+  .animate-stamp-slam {
+    animation: none !important;
+  }
 }
 
 /* Native <dialog> modal scroll containment */

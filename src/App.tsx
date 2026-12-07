@@ -132,8 +132,14 @@ export function App() {
   const nextCase = activeCase ? getNextCase(activeCase.id) : undefined;
 
   return (
-    <div className="min-h-screen bg-[#1A1612] text-[#E8DCC2]">
-      {screen.kind !== 'workspace' && <AppHeader />}
+    <div
+      className={`min-h-screen text-[#E8DCC2] ${
+        screen.kind === 'workspace' ? 'bg-[#1A1612]' : 'desk-surface'
+      }`}
+    >
+      {screen.kind !== 'workspace' && (
+        <AppHeader onBackToDesk={() => setScreen({ kind: 'desk' })} />
+      )}
 
       {screen.kind === 'desk' || !activeCase ? (
         <CaseDesk
