@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
-import type { ThreeEvent } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import { type ThreeEvent, useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import type { ComponentId, CrashSitePose } from '../../domain/types';
 
 interface ProceduralDroneProps {
@@ -8,6 +9,10 @@ interface ProceduralDroneProps {
   hoveredSubsystem: ComponentId | null;
   inspectedSubsystems: ReadonlySet<ComponentId>;
   xrayMode: boolean;
+  overridePosition?: readonly [number, number, number];
+  overrideRotationDeg?: readonly [number, number, number];
+  rotorsSpinning?: boolean;
+  scale?: number;
   onSelectSubsystem: (id: ComponentId) => void;
   onHoverSubsystem: (id: ComponentId | null) => void;
 }
@@ -39,9 +44,15 @@ export function ProceduralDrone({
   hoveredSubsystem,
   inspectedSubsystems,
   xrayMode,
+  overridePosition,
+  overrideRotationDeg,
+  rotorsSpinning = false,
+  scale = 1,
   onSelectSubsystem,
   onHoverSubsystem,
 }: ProceduralDroneProps) {
+  const rotorRefs = useRef<Array<THREE.Group | null>>([]);
+
   useEffect(() => {
     document.body.style.cursor = hoveredSubsystem ? 'pointer' : 'auto';
     return () => {
@@ -49,10 +60,27 @@ export function ProceduralDrone({
     };
   }, [hoveredSubsystem]);
 
-  const rollRad = crashSitePose.rotationDeg[0] * DEG_TO_RAD;
-  const pitchRad = crashSitePose.rotationDeg[1] * DEG_TO_RAD;
-  const yawRad = crashSitePose.rotationDeg[2] * DEG_TO_RAD;
-  const restY = computeDroneRestElevation(crashSitePose.rotationDeg);
+  useFrame((_, delta) => {
+    if (!rotorsSpinning) {
+      return;
+    }
+    const step = Math.min(delta, 0.05) * 28;
+    for (let i = 0; i < rotorRefs.current.length; i += 1) {
+      const grp = rotorRefs.current[i];
+      if (grp) {
+        grp.rotation.y += i % 2 === 0 ? step : -step;
+      }
+    }
+  });
+
+  const activeRotation = overrideRotationDeg ?? crashSitePose.rotationDeg;
+  const rollRad = activeRotation[0] * DEG_TO_RAD;
+  const pitchRad = activeRotation[1] * DEG_TO_RAD;
+  const yawRad = activeRotation[2] * DEG_TO_RAD;
+  const restY = computeDroneRestElevation(activeRotation);
+  const pos: [number, number, number] = overridePosition
+    ? [overridePosition[0], overridePosition[1], overridePosition[2]]
+    : [0, restY, 0];
 
   const bindInteractions = (id: ComponentId) => ({
     onClick: (e: ThreeEvent<MouseEvent>) => {
@@ -82,7 +110,7 @@ export function ProceduralDrone({
   const chassisOpacity = xrayMode ? 0.16 : 1;
 
   return (
-    <group position={[0, restY, 0]} rotation={[pitchRad, yawRad, -rollRad]}>
+    <group position={pos} rotation={[pitchRad, yawRad, -rollRad]} scale={scale}>
       {/* Non-clickable Outer Carbon Chassis & Landing Skids (fade in X-Ray mode) */}
       <group>
         {/* Top Deck Plate */}
@@ -174,7 +202,7 @@ export function ProceduralDrone({
 
       {/* 1. PROPELLERS & MOTORS */}
       <group {...bindInteractions('propellers')}>
-        {MOTOR_ARMS.map((arm) => {
+        {MOTOR_ARMS.map((arm, armIdx) => {
           const armLength = 0.46;
           return (
             <group key={arm.id}>
@@ -215,8 +243,14 @@ export function ProceduralDrone({
                 />
               </mesh>
 
-              {/* Two-Blade Propeller + Hub Spinner */}
-              <group position={[arm.x, 0.082, arm.z]} rotation={[0, arm.propSpinRad, 0]}>
+              {/* Two-Blade Propeller + Hub Spinner + Optional Rotor Blur Disc */}
+              <group
+                ref={(el) => {
+                  rotorRefs.current[armIdx] = el;
+                }}
+                position={[arm.x, 0.082, arm.z]}
+                rotation={[0, arm.propSpinRad, 0]}
+              >
                 <mesh castShadow>
                   <boxGeometry args={[0.36, 0.006, 0.032]} />
                   <meshStandardMaterial
@@ -235,6 +269,18 @@ export function ProceduralDrone({
                     {...highlightFor('propellers')}
                   />
                 </mesh>
+                {rotorsSpinning && (
+                  <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                    <circleGeometry args={[0.185, 20]} />
+                    <meshBasicMaterial
+                      color="#38BDF8"
+                      transparent
+                      opacity={0.14}
+                      depthWrite={false}
+                      side={THREE.DoubleSide}
+                    />
+                  </mesh>
+                )}
               </group>
             </group>
           );

@@ -296,6 +296,8 @@ export function FlightPathPanel({
                 <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="t"
+                  type="number"
+                  domain={[0, 'dataMax']}
                   stroke="#94A3B8"
                   tick={{ fontSize: 11, fill: '#94A3B8' }}
                   tickFormatter={(v: number) => `${v}s`}

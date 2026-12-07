@@ -14,9 +14,10 @@ import {
   Radio,
   RotateCcw,
 } from 'lucide-react';
+import { interpolateTelemetryFrame } from '../domain/replayMath';
 import { EVIDENCE_PANELS, SUBSYSTEMS, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
-import { TELEMETRY_STEP_SEC, getFrameAtTime } from '../domain/telemetryBuilder';
 import type { CaseData, CauseId, ComponentId, EvidencePanelId } from '../domain/types';
+import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
 import { EvidencePinboard } from './EvidencePinboard';
 import { VerdictModal } from './VerdictModal';
 import { FlightPathPanel } from './panels/FlightPathPanel';
@@ -24,7 +25,7 @@ import { GpsImuPanel } from './panels/GpsImuPanel';
 import { MessageLogPanel } from './panels/MessageLogPanel';
 import { TimelinePanel } from './panels/TimelinePanel';
 import { VibrationPanel } from './panels/VibrationPanel';
-import { SceneContainer } from './scene/SceneContainer';
+import { SceneContainer, type SceneViewMode } from './scene/SceneContainer';
 
 interface WorkspaceProps {
   caseData: CaseData;
@@ -66,48 +67,48 @@ export function Workspace({
   onBackToDesk,
   onOpenBrief,
 }: WorkspaceProps) {
+  const maxDurationSec = caseData.flightDurationSec;
+
+  const {
+    currentTimeSec,
+    setCurrentTimeSec,
+    isPlaying,
+    setIsPlaying,
+    speed,
+    setSpeed,
+    seek,
+    reset,
+    togglePlay,
+  } = useFlightPlayback({
+    durationSec: maxDurationSec,
+    initialTimeSec,
+    enableSpaceShortcut: true,
+  });
+
   const [activePanel, setActivePanel] = useState<EvidencePanelId>('flight_path');
+  const [sceneMode, setSceneMode] = useState<SceneViewMode>(() =>
+    postVerdictReview ? 'replay' : 'wreckage',
+  );
   const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId>('flight_controller');
   const [inspectedSubsystems, setInspectedSubsystems] = useState<ReadonlySet<ComponentId>>(
     () => new Set<ComponentId>(['flight_controller']),
   );
-  const [currentTimeSec, setCurrentTimeSec] = useState<number>(initialTimeSec);
-  const [isPlaying, setIsPlaying] = useState(false);
   const [focusSeq, setFocusSeq] = useState(0);
   const [isVerdictModalOpen, setIsVerdictModalOpen] = useState(false);
 
   const scrubberId = useId();
-  const maxDurationSec = caseData.flightDurationSec;
 
   // Reset UI view state cleanly if switching cases or entering review focus
   useEffect(() => {
     setActivePanel('flight_path');
+    setSceneMode(postVerdictReview ? 'replay' : 'wreckage');
     setSelectedSubsystem('flight_controller');
     setInspectedSubsystems(new Set<ComponentId>(['flight_controller']));
-    setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, initialTimeSec)));
     setIsPlaying(false);
+    setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, initialTimeSec)));
     setFocusSeq(0);
     setIsVerdictModalOpen(false);
-  }, [caseData.id, initialTimeSec, maxDurationSec]);
-
-  // Playback timer synced at 2 Hz (0.5s step)
-  useEffect(() => {
-    if (!isPlaying) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setCurrentTimeSec((prev) => {
-        const next = Math.round((prev + TELEMETRY_STEP_SEC) * 10) / 10;
-        if (next >= maxDurationSec) {
-          setIsPlaying(false);
-          return maxDurationSec;
-        }
-        return next;
-      });
-    }, 350);
-
-    return () => window.clearInterval(timer);
-  }, [isPlaying, maxDurationSec]);
+  }, [caseData.id, initialTimeSec, maxDurationSec, postVerdictReview, setCurrentTimeSec, setIsPlaying]);
 
   // Keyboard shortcuts 1–5 to switch evidence panels
   useEffect(() => {
@@ -138,7 +139,7 @@ export function Workspace({
   }, []);
 
   const activeFrame = useMemo(
-    () => getFrameAtTime(caseData.frames, currentTimeSec),
+    () => interpolateTelemetryFrame(caseData.frames, currentTimeSec),
     [caseData.frames, currentTimeSec],
   );
 
@@ -167,29 +168,16 @@ export function Workspace({
     });
   };
 
-  const handleJumpToTime = (t: number) => {
-    setIsPlaying(false);
-    setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, t)));
-  };
-
   const handleJumpToClue = (panel: EvidencePanelId, t?: number) => {
     setActivePanel(panel);
     if (t !== undefined) {
-      handleJumpToTime(t);
-    }
-  };
-
-  const handleTogglePlay = () => {
-    if (currentTimeSec >= maxDurationSec) {
-      setCurrentTimeSec(0);
-      setIsPlaying(true);
-    } else {
-      setIsPlaying((prev) => !prev);
+      seek(t);
     }
   };
 
   const activePanelMeta = getPanelMeta(activePanel);
   const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
+  const isAtEnd = currentTimeSec >= maxDurationSec - 0.02;
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-4 px-4 py-4 sm:px-6">
@@ -204,13 +192,21 @@ export function Workspace({
               POST-VERDICT REVIEW MODE
             </span>
             <span className="text-[#E5E7EB]">
-              Fault onset (<span className="font-mono tabular-nums text-[#F59E0B]">{caseData.faultOnsetSec.toFixed(1)}s</span>) and impact (<span className="font-mono tabular-nums text-[#EF4444]">{caseData.impactSec.toFixed(1)}s</span>) markers are unlocked on telemetry charts.
+              Fault onset (
+              <span className="font-mono tabular-nums text-[#F59E0B]">
+                {caseData.faultOnsetSec.toFixed(1)}s
+              </span>
+              ) and impact (
+              <span className="font-mono tabular-nums text-[#EF4444]">
+                {caseData.impactSec.toFixed(1)}s
+              </span>
+              ) markers are unlocked on charts and 3D replay.
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => handleJumpToTime(caseData.faultOnsetSec)}
+              onClick={() => seek(caseData.faultOnsetSec)}
               className="rounded border border-[#F59E0B]/50 bg-[#0B0F14] px-2.5 py-1 font-mono text-xs text-[#F59E0B] hover:bg-[#F59E0B]/20"
             >
               Jump to Onset ({caseData.faultOnsetSec.toFixed(1)}s)
@@ -260,21 +256,29 @@ export function Workspace({
           </div>
         </div>
 
-        {/* Synced Flight Time Scrubber */}
-        <div className="flex flex-1 flex-col gap-1.5 rounded-md border border-[#1F2937] bg-[#0B0F14] px-3 py-2 xl:max-w-xl">
-          <div className="flex flex-wrap items-center gap-3">
+        {/* Synced 60fps Flight Time Scrubber */}
+        <div className="flex flex-1 flex-col gap-1.5 rounded-md border border-[#1F2937] bg-[#0B0F14] px-3 py-2 xl:max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleTogglePlay}
-                aria-label={isPlaying ? 'Pause flight playback' : 'Play flight playback'}
-                className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#38BDF8]/40 bg-[#38BDF8]/15 text-[#38BDF8] hover:bg-[#38BDF8]/25"
+                onClick={togglePlay}
+                aria-label={isPlaying ? 'Pause flight playback' : isAtEnd ? 'Replay flight' : 'Play flight playback'}
+                title="Play / Pause (Shortcut: Space)"
+                className="inline-flex h-7 items-center gap-1 rounded border border-[#38BDF8]/40 bg-[#38BDF8]/15 px-2 text-xs font-medium text-[#38BDF8] hover:bg-[#38BDF8]/25"
               >
-                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                {isPlaying ? (
+                  <Pause className="h-3.5 w-3.5" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {isPlaying ? 'Pause' : isAtEnd ? 'Replay' : 'Play'}
+                </span>
               </button>
               <button
                 type="button"
-                onClick={() => handleJumpToTime(0)}
+                onClick={reset}
                 aria-label="Reset scrubber to 0.0s"
                 className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]"
               >
@@ -282,7 +286,7 @@ export function Workspace({
               </button>
             </div>
 
-            <div className="flex min-w-[160px] flex-1 items-center gap-2.5">
+            <div className="flex min-w-[140px] flex-1 items-center gap-2.5">
               <label htmlFor={scrubberId} className="sr-only">
                 Flight time scrubber in seconds
               </label>
@@ -291,14 +295,29 @@ export function Workspace({
                 type="range"
                 min={0}
                 max={maxDurationSec}
-                step={TELEMETRY_STEP_SEC}
+                step={0.05}
                 value={currentTimeSec}
-                onChange={(e) => {
-                  setIsPlaying(false);
-                  setCurrentTimeSec(Number(e.target.value));
-                }}
+                onChange={(e) => seek(Number(e.target.value))}
                 className="w-full"
               />
+            </div>
+
+            <div className="flex items-center gap-1">
+              {PLAYBACK_SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSpeed(s)}
+                  aria-pressed={speed === s}
+                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                    speed === s
+                      ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]'
+                      : 'border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]'
+                  }`}
+                >
+                  {s}x
+                </button>
+              ))}
             </div>
 
             <div className="font-mono text-xs tabular-nums text-[#E5E7EB]">
@@ -336,7 +355,7 @@ export function Workspace({
 
       {/* 3-Column Forensic Workbench */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left Column: Drone Subsystems + Collapsible 3D Viewport Slot */}
+        {/* Left Column: Drone Subsystems */}
         <aside aria-label="Drone Subsystems" className="space-y-4 lg:col-span-3">
           <div className="rounded-lg border border-[#1F2937] bg-[#11161D]">
             <div className="flex items-center justify-between border-b border-[#1F2937] px-3.5 py-3">
@@ -406,137 +425,142 @@ export function Workspace({
           </div>
         </aside>
 
-        {/* Center Column: Live 3D Crash Viewport + 5 Interactive Evidence Panels */}
+        {/* Center Column: Live 3D Crash & Flight Replay Viewport + 5 Interactive Evidence Panels */}
         <main className="space-y-4 lg:col-span-6">
           <SceneContainer
-            caseId={caseData.id}
-            crashSitePose={caseData.crashSitePose}
+            caseData={caseData}
+            sceneMode={sceneMode}
+            onSceneModeChange={setSceneMode}
+            currentTimeSec={currentTimeSec}
+            showVerdictMarkers={postVerdictReview}
             selectedSubsystem={selectedSubsystem}
             inspectedSubsystems={inspectedSubsystems}
             focusSeq={focusSeq}
             focusFromExternal={true}
             onSelectSubsystem={(id) => handleSelectSubsystem(id)}
+            onJumpToTime={seek}
           />
 
           <div className="rounded-lg border border-[#1F2937] bg-[#11161D]">
             {/* Accessible Tablist */}
-          <div
-            role="tablist"
-            aria-label="Forensic Evidence Panels"
-            className="forensic-scroll flex overflow-x-auto border-b border-[#1F2937] px-2 pt-1"
-          >
-            {EVIDENCE_PANELS.map((panel) => {
-              const selected = activePanel === panel.id;
-              return (
-                <button
-                  key={panel.id}
-                  type="button"
-                  role="tab"
-                  id={`tab-${panel.id}`}
-                  aria-selected={selected}
-                  onClick={() => setActivePanel(panel.id)}
-                  className={`relative flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    selected
-                      ? 'text-[#38BDF8] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#38BDF8]'
-                      : 'text-[#94A3B8] hover:text-[#E5E7EB]'
-                  }`}
-                >
-                  <kbd className="rounded border border-[#1F2937] bg-[#0B0F14] px-1 py-0.2 font-mono text-[10px] text-[#94A3B8]">
-                    {panel.shortcut}
-                  </kbd>
-                  <span>{panel.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            role="tabpanel"
-            aria-labelledby={`tab-${activePanel}`}
-            className="p-4"
-          >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3">
-              <div>
-                <h2 className="text-sm font-semibold text-[#E5E7EB]">{activePanelMeta.label}</h2>
-                <p className="text-xs text-[#94A3B8]">{activePanelMeta.description}</p>
-              </div>
-              <span className="font-mono text-[11px] text-[#94A3B8]">
-                Keys <kbd className="rounded border border-[#1F2937] px-1">1</kbd>–
-                <kbd className="rounded border border-[#1F2937] px-1">5</kbd>
-              </span>
+            <div
+              role="tablist"
+              aria-label="Forensic Evidence Panels"
+              className="forensic-scroll flex overflow-x-auto border-b border-[#1F2937] px-2 pt-1"
+            >
+              {EVIDENCE_PANELS.map((panel) => {
+                const selected = activePanel === panel.id;
+                return (
+                  <button
+                    key={panel.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${panel.id}`}
+                    aria-selected={selected}
+                    onClick={() => setActivePanel(panel.id)}
+                    className={`relative flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                      selected
+                        ? 'text-[#38BDF8] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#38BDF8]'
+                        : 'text-[#94A3B8] hover:text-[#E5E7EB]'
+                    }`}
+                  >
+                    <kbd className="rounded border border-[#1F2937] bg-[#0B0F14] px-1 py-0.2 font-mono text-[10px] text-[#94A3B8]">
+                      {panel.shortcut}
+                    </kbd>
+                    <span>{panel.shortLabel}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {activePanel === 'flight_path' && (
-              <FlightPathPanel
-                frames={caseData.frames}
-                activeFrame={activeFrame}
-                currentTimeSec={currentTimeSec}
-                flightDurationSec={caseData.flightDurationSec}
-                faultOnsetSec={caseData.faultOnsetSec}
-                impactSec={caseData.impactSec}
-                postVerdictReview={postVerdictReview}
-                clues={cluesForActivePanel}
-                pinnedClueIds={pinnedClueIds}
-                onTogglePin={onTogglePin}
-                onJumpToTime={handleJumpToTime}
-              />
-            )}
+            <div
+              role="tabpanel"
+              aria-labelledby={`tab-${activePanel}`}
+              className="p-4"
+            >
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#E5E7EB]">{activePanelMeta.label}</h2>
+                  <p className="text-xs text-[#94A3B8]">{activePanelMeta.description}</p>
+                </div>
+                <span className="font-mono text-[11px] text-[#94A3B8]">
+                  Keys <kbd className="rounded border border-[#1F2937] px-1">1</kbd>–
+                  <kbd className="rounded border border-[#1F2937] px-1">5</kbd> ·{' '}
+                  <kbd className="rounded border border-[#1F2937] px-1">Space</kbd> Play
+                </span>
+              </div>
 
-            {activePanel === 'gps_imu' && (
-              <GpsImuPanel
-                frames={caseData.frames}
-                activeFrame={activeFrame}
-                currentTimeSec={currentTimeSec}
-                faultOnsetSec={caseData.faultOnsetSec}
-                impactSec={caseData.impactSec}
-                postVerdictReview={postVerdictReview}
-                clues={cluesForActivePanel}
-                pinnedClueIds={pinnedClueIds}
-                onTogglePin={onTogglePin}
-                onJumpToTime={handleJumpToTime}
-              />
-            )}
+              {activePanel === 'flight_path' && (
+                <FlightPathPanel
+                  frames={caseData.frames}
+                  activeFrame={activeFrame}
+                  currentTimeSec={currentTimeSec}
+                  flightDurationSec={caseData.flightDurationSec}
+                  faultOnsetSec={caseData.faultOnsetSec}
+                  impactSec={caseData.impactSec}
+                  postVerdictReview={postVerdictReview}
+                  clues={cluesForActivePanel}
+                  pinnedClueIds={pinnedClueIds}
+                  onTogglePin={onTogglePin}
+                  onJumpToTime={seek}
+                />
+              )}
 
-            {activePanel === 'message_log' && (
-              <MessageLogPanel
-                messages={caseData.messages}
-                currentTimeSec={currentTimeSec}
-                clues={cluesForActivePanel}
-                pinnedClueIds={pinnedClueIds}
-                onTogglePin={onTogglePin}
-                onJumpToTime={handleJumpToTime}
-              />
-            )}
+              {activePanel === 'gps_imu' && (
+                <GpsImuPanel
+                  frames={caseData.frames}
+                  activeFrame={activeFrame}
+                  currentTimeSec={currentTimeSec}
+                  faultOnsetSec={caseData.faultOnsetSec}
+                  impactSec={caseData.impactSec}
+                  postVerdictReview={postVerdictReview}
+                  clues={cluesForActivePanel}
+                  pinnedClueIds={pinnedClueIds}
+                  onTogglePin={onTogglePin}
+                  onJumpToTime={seek}
+                />
+              )}
 
-            {activePanel === 'vibration' && (
-              <VibrationPanel
-                spectrum={caseData.vibrationSpectrum}
-                activeFrame={activeFrame}
-                currentTimeSec={currentTimeSec}
-                faultOnsetSec={caseData.faultOnsetSec}
-                impactSec={caseData.impactSec}
-                postVerdictReview={postVerdictReview}
-                clues={cluesForActivePanel}
-                pinnedClueIds={pinnedClueIds}
-                onTogglePin={onTogglePin}
-                onJumpToTime={handleJumpToTime}
-              />
-            )}
+              {activePanel === 'message_log' && (
+                <MessageLogPanel
+                  messages={caseData.messages}
+                  currentTimeSec={currentTimeSec}
+                  clues={cluesForActivePanel}
+                  pinnedClueIds={pinnedClueIds}
+                  onTogglePin={onTogglePin}
+                  onJumpToTime={seek}
+                />
+              )}
 
-            {activePanel === 'timeline' && (
-              <TimelinePanel
-                events={caseData.events}
-                currentTimeSec={currentTimeSec}
-                faultOnsetSec={caseData.faultOnsetSec}
-                impactSec={caseData.impactSec}
-                postVerdictReview={postVerdictReview}
-                clues={cluesForActivePanel}
-                pinnedClueIds={pinnedClueIds}
-                onTogglePin={onTogglePin}
-                onJumpToTime={handleJumpToTime}
-              />
-            )}
-          </div>
+              {activePanel === 'vibration' && (
+                <VibrationPanel
+                  spectrum={caseData.vibrationSpectrum}
+                  activeFrame={activeFrame}
+                  currentTimeSec={currentTimeSec}
+                  faultOnsetSec={caseData.faultOnsetSec}
+                  impactSec={caseData.impactSec}
+                  postVerdictReview={postVerdictReview}
+                  clues={cluesForActivePanel}
+                  pinnedClueIds={pinnedClueIds}
+                  onTogglePin={onTogglePin}
+                  onJumpToTime={seek}
+                />
+              )}
+
+              {activePanel === 'timeline' && (
+                <TimelinePanel
+                  events={caseData.events}
+                  currentTimeSec={currentTimeSec}
+                  faultOnsetSec={caseData.faultOnsetSec}
+                  impactSec={caseData.impactSec}
+                  postVerdictReview={postVerdictReview}
+                  clues={cluesForActivePanel}
+                  pinnedClueIds={pinnedClueIds}
+                  onTogglePin={onTogglePin}
+                  onJumpToTime={seek}
+                />
+              )}
+            </div>
           </div>
         </main>
 

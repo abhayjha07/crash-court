@@ -114,6 +114,7 @@ export function App() {
         />
       ) : screen.kind === 'result' && activeResult ? (
         <ResultScreen
+          key={activeCase.id}
           caseData={activeCase}
           result={activeResult}
           nextCase={nextCase}
@@ -133,6 +134,7 @@ export function App() {
         />
       ) : (
         <Workspace
+          key={activeCase.id}
           caseData={activeCase}
           pinnedClueIds={activePins}
           postVerdictReview={Boolean(activeResult) && screen.kind === 'workspace' && screen.reviewMode}

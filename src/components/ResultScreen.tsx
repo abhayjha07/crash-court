@@ -1,24 +1,32 @@
+import { useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Box,
   CheckCircle2,
   Clock,
-  Lock,
+  Pause,
+  Play,
   RotateCcw,
   Search,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { getCauseMeta, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
+import {
+  buildPostVerdictMarkers,
+  interpolateTelemetryFrame,
+  projectTrajectoryToScene,
+} from '../domain/replayMath';
 import {
   MAX_CAUSE_POINTS,
   MAX_PRECISION_POINTS,
   MAX_RECALL_POINTS,
   isVerdictSolved,
 } from '../domain/scoring';
-import type { CaseData, ClueDefinition, VerdictResult } from '../domain/types';
+import { getCauseMeta, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
+import type { CaseData, ClueDefinition, ComponentId, VerdictResult } from '../domain/types';
+import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
+import { SceneContainer } from './scene/SceneContainer';
 
 interface ResultScreenProps {
   caseData: CaseData;
@@ -109,6 +117,39 @@ export function ResultScreen({
   const selectedCauseMeta = getCauseMeta(result.selectedCause);
   const trueCauseMeta = getCauseMeta(result.trueCause);
   const solved = isVerdictSolved(result);
+
+  const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId>('flight_controller');
+  const [focusSeq, setFocusSeq] = useState(0);
+  const replaySliderId = useId();
+
+  const maxDurationSec = caseData.flightDurationSec;
+  const {
+    currentTimeSec,
+    isPlaying,
+    speed,
+    setSpeed,
+    seek,
+    reset,
+    togglePlay,
+  } = useFlightPlayback({
+    durationSec: maxDurationSec,
+    initialTimeSec: caseData.faultOnsetSec,
+    enableSpaceShortcut: true,
+  });
+
+  const liveFrame = useMemo(
+    () => interpolateTelemetryFrame(caseData.frames, currentTimeSec),
+    [caseData.frames, currentTimeSec],
+  );
+
+  const replayMarkers = useMemo(() => {
+    const proj = projectTrajectoryToScene(caseData.frames);
+    return buildPostVerdictMarkers(caseData, proj);
+  }, [caseData]);
+
+  const inspectedSet = useMemo(() => new Set<ComponentId>([selectedSubsystem]), [selectedSubsystem]);
+  const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
+  const isAtEnd = currentTimeSec >= maxDurationSec - 0.02;
 
   const rankColors =
     result.rank === 'S' || result.rank === 'A'
@@ -248,37 +289,150 @@ export function ResultScreen({
         </div>
       </section>
 
-      {/* Post-Verdict 3D Replay Slot + 2D Fault Review CTA */}
-      <section className="rounded-lg border border-[#1F2937] bg-[#11161D] p-5">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Box className="h-4 w-4 text-[#38BDF8]" />
-              <h2 className="text-sm font-semibold text-[#E5E7EB]">
-                Post-Verdict Timeline &amp; Replay Inspection
-              </h2>
-              <span className="inline-flex items-center gap-1 rounded border border-[#1F2937] bg-[#0B0F14] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8]">
-                <Lock className="h-3 w-3" />
-                3D REPLAY IN STEP 4
-              </span>
-            </div>
-            <p className="font-mono text-xs tabular-nums text-[#94A3B8]">
-              Fault Onset @ t = {caseData.faultOnsetSec.toFixed(1)}s → Impact @ t ={' '}
-              {caseData.impactSec.toFixed(1)}s
-            </p>
-            <p className="text-xs text-[#94A3B8]">
-              Step 4 unlocks dual-track 3D flight reconstruction with post-verdict attack markers.
-              You can inspect the unlocked fault markers in the 2D workbench right now.
+      {/* Post-Verdict Interactive 3D Flight Reconstruction */}
+      <section className="space-y-3 rounded-lg border border-[#1F2937] bg-[#11161D] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase">
+              Post-Verdict 3D Flight Reconstruction
+            </h2>
+            <p className="mt-0.5 text-xs text-[#94A3B8]">
+              Inspect true IMU vs reported GPS paths with unlocked onset, peak anomaly, and impact
+              markers. Click any 3D marker or quick-jump pill to scrub directly.
             </p>
           </div>
           <button
             type="button"
             onClick={onInspectFaultMoment}
-            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-[#38BDF8]/60 bg-[#38BDF8]/15 px-4 py-2 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/25"
+            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-[#38BDF8]/60 bg-[#38BDF8]/15 px-3.5 py-2 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/25"
           >
-            <Search className="h-4 w-4" />
+            <Search className="h-3.5 w-3.5" />
             Inspect Fault Moment in 2D Workspace
           </button>
+        </div>
+
+        <SceneContainer
+          caseData={caseData}
+          sceneMode="replay"
+          lockedReplayMode={true}
+          currentTimeSec={currentTimeSec}
+          showVerdictMarkers={true}
+          selectedSubsystem={selectedSubsystem}
+          inspectedSubsystems={inspectedSet}
+          focusSeq={focusSeq}
+          focusFromExternal={false}
+          heightClass="h-72 sm:h-80"
+          onSelectSubsystem={(id) => {
+            setSelectedSubsystem(id);
+            setFocusSeq((prev) => prev + 1);
+          }}
+          onJumpToTime={seek}
+        />
+
+        {/* Integrated Replay Control Bar */}
+        <div className="space-y-3 rounded-md border border-[#1F2937] bg-[#0B0F14] p-3.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? 'Pause flight replay' : isAtEnd ? 'Replay flight' : 'Play flight replay'}
+                className="inline-flex h-8 items-center gap-1.5 rounded border border-[#38BDF8]/50 bg-[#38BDF8]/15 px-2.5 text-xs font-medium text-[#38BDF8] hover:bg-[#38BDF8]/25"
+              >
+                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                <span>{isPlaying ? 'Pause' : isAtEnd ? 'Replay' : 'Play'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={reset}
+                aria-label="Reset replay to 0.0s"
+                className="inline-flex h-8 w-8 items-center justify-center rounded border border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="flex min-w-[160px] flex-1 flex-col gap-1">
+              <label htmlFor={replaySliderId} className="sr-only">
+                Post-verdict flight replay scrubber
+              </label>
+              <input
+                id={replaySliderId}
+                type="range"
+                min={0}
+                max={maxDurationSec}
+                step={0.05}
+                value={currentTimeSec}
+                onChange={(e) => seek(Number(e.target.value))}
+                className="w-full"
+              />
+              <div className="relative h-1.5 w-full rounded bg-[#11161D]">
+                <div
+                  className="absolute top-0 h-1.5 w-1 -translate-x-1/2 rounded-full bg-[#F59E0B]"
+                  style={{ left: `${onsetPct}%` }}
+                  title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
+                />
+                <div
+                  className="absolute top-0 right-0 h-1.5 w-1 rounded-full bg-[#EF4444]"
+                  title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {PLAYBACK_SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSpeed(s)}
+                  aria-pressed={speed === s}
+                  className={`rounded border px-2 py-1 font-mono text-[11px] tabular-nums ${
+                    speed === s
+                      ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]'
+                      : 'border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]'
+                  }`}
+                >
+                  {s}x
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1F2937] pt-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
+              <span className="text-[#38BDF8]">
+                t = {currentTimeSec.toFixed(1)}s / {maxDurationSec.toFixed(1)}s
+              </span>
+              <span className="text-[#E5E7EB]">
+                Baro Alt: {liveFrame.baroAltM.toFixed(1)} m
+              </span>
+              <span
+                className={
+                  liveFrame.gpsImuResidualM > 2.5 ? 'text-[#F59E0B]' : 'text-[#94A3B8]'
+                }
+              >
+                GPS–IMU Residual: {liveFrame.gpsImuResidualM.toFixed(2)} m
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {replayMarkers.map((marker) => (
+                <button
+                  key={marker.id}
+                  type="button"
+                  onClick={() => seek(marker.t)}
+                  className={`rounded border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${
+                    marker.tone === 'red'
+                      ? 'border-[#EF4444]/50 bg-[#EF4444]/10 text-[#EF4444] hover:bg-[#EF4444]/20'
+                      : 'border-[#F59E0B]/50 bg-[#F59E0B]/10 text-[#F59E0B] hover:bg-[#F59E0B]/20'
+                  }`}
+                >
+                  Jump to {marker.kind === 'onset' ? 'Onset' : marker.kind === 'peak' ? 'Peak' : 'Impact'} (
+                  {marker.t.toFixed(1)}s)
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
