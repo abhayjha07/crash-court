@@ -788,7 +788,272 @@ const case03: CaseData = {
   ],
 };
 
-export const HANDCRAFTED_CASES: readonly CaseData[] = [case01, case02, case03];
+const case04Frames = buildTelemetryFrames({
+  durationSec: 32.0,
+  sampleAt: (t) => {
+    const attackRamp = smoothStep(15.0, 18.5, t);
+    const fallRamp = smoothStep(15.5, 32.0, t);
+
+    const trueX = -9.4 * fallRamp * fallRamp;
+    const trueY = 2.0 * Math.min(t, 15.0) + 1.1 * Math.max(0, t - 15.0);
+    const altM = clamp(20.0 * (1 - fallRamp * fallRamp * 1.02), 0.0, 20.0);
+
+    // Pre-attack benign courtyard wall multipath ripple at t=10s (< 0.8m)
+    const mpEnv = Math.exp(-0.5 * ((t - 10.0) / 0.8) ** 2);
+    const gpsOffsetX = 0.25 * Math.sin(t * 1.1) + mpEnv * 0.45;
+    const gpsOffsetY = 0.22 * Math.cos(t * 0.9) + mpEnv * 0.35;
+    const gpsOffsetZ = 0.14 * Math.sin(t * 0.8) + mpEnv * 0.25;
+
+    // Healthy aircraft rolls violently as FC counter-steers against aliased gyro rate
+    const rollDeg = -52.0 * smoothStep(15.0, 28.0, t);
+    const pitchDeg = 3.0 + 18.0 * fallRamp;
+    const yawDeg = -14.0 * fallRamp;
+
+    // Opposing motor pairs drive asymmetrically (~91% vs ~25%), never single-arm 100% saturation
+    const m1 = 57.5 + 33.5 * attackRamp; // ~91.0%
+    const m2 = 57.5 - 31.5 * attackRamp; // ~26.0%
+    const m3 = 57.5 - 32.5 * attackRamp; // ~25.0%
+    const m4 = 57.5 + 32.5 * attackRamp; // ~90.0%
+
+    const gyroAccelDeltaDeg =
+      t < 15.0
+        ? 0.7 + Math.abs(Math.sin(t * 0.7)) * 0.5
+        : 1.2 + 25.2 * smoothStep(15.0, 21.0, t);
+
+    return {
+      truePos: [trueX, trueY, altM],
+      gpsPos: [trueX + gpsOffsetX, trueY + gpsOffsetY, Math.max(0, altM + gpsOffsetZ)],
+      attitudeDeg: [rollDeg, pitchDeg, yawDeg],
+      baroAltM: altM,
+      gpsAltM: Math.max(0, altM + gpsOffsetZ),
+      imuVelMs: 2.0 + 2.4 * fallRamp,
+      gpsVelMs: 2.0 + 2.35 * fallRamp,
+      motorPwm: [m1, m2, m3, m4],
+      vibrationRmsG: t < 15.0 ? 0.13 + Math.sin(t) * 0.02 : 0.48 + 0.14 * attackRamp,
+      gyroAccelDeltaDeg,
+      batteryV: 15.9 - 0.028 * t,
+    };
+  },
+});
+
+const case04: CaseData = {
+  id: 'cc-04-phantom-roll',
+  code: 'CC-04',
+  title: 'Phantom Roll',
+  difficulty: 'hard',
+  seed: 404,
+  location: 'Oakland Civic Annex — Courtyard Pad',
+  incidentDate: '2026-11-04',
+  ownerStatement:
+    'During a routine courtyard inspection hover, the quadcopter suddenly banked hard and rolled onto the concrete despite calm air, balanced propellers, and clean GPS telemetry.',
+  missionSummary:
+    'Low-speed automated perimeter facade scan at 20 m AGL inside urban courtyard.',
+  flightDurationSec: 32.0,
+  trueCause: 'sensor_attack',
+  faultOnsetSec: 15.0,
+  impactSec: 32.0,
+  crashSitePose: {
+    position: [-9.4, 48.7, 0.0],
+    rotationDeg: [-52, 21, -14],
+    environment: 'urban_courtyard',
+  },
+  frames: case04Frames,
+  vibrationSpectrum: buildVibrationSpectrum(
+    [{ freqHz: 16, amplitudeG: 1.12, bandwidthHz: 3.5 }],
+    0.11,
+  ),
+  messages: [
+    {
+      id: 'cc04-m1',
+      t: 0.0,
+      seq: 801,
+      source: 'GCS-01 (SysID 1)',
+      msgType: 'COMMAND_LONG',
+      command: 'MAV_CMD_MISSION_START',
+      signed: true,
+      signatureValid: true,
+      duplicateSeq: false,
+    },
+    {
+      id: 'cc04-m2',
+      t: 10.0,
+      seq: 802,
+      source: 'FC-01 (SysID 1)',
+      msgType: 'EKF_STATUS_REPORT',
+      command: 'MULTIPATH_LOW (< 0.8 m)',
+      signed: true,
+      signatureValid: true,
+      duplicateSeq: false,
+      notes: 'Minor wall reflection clears within 2 seconds',
+    },
+    {
+      id: 'cc04-m3',
+      t: 15.0,
+      seq: 803,
+      source: 'FC-01 (SysID 1)',
+      msgType: 'ATTITUDE',
+      command: 'IMU_GYRO_ACCEL_MISMATCH',
+      signed: true,
+      signatureValid: true,
+      duplicateSeq: false,
+      notes: 'Gyro rate integration diverges rapidly from accelerometer gravity vector',
+    },
+    {
+      id: 'cc04-m4',
+      t: 18.0,
+      seq: 804,
+      source: 'GCS-01 (SysID 1)',
+      msgType: 'HEARTBEAT',
+      command: 'MODE_AUTO (ARMED)',
+      signed: true,
+      signatureValid: true,
+      duplicateSeq: false,
+    },
+    {
+      id: 'cc04-m5',
+      t: 19.5,
+      seq: 805,
+      source: 'FC-01 (SysID 1)',
+      msgType: 'EKF_STATUS_REPORT',
+      command: 'ATTITUDE_INNOVATION_CRIT (25°)',
+      signed: true,
+      signatureValid: true,
+      duplicateSeq: false,
+      notes: 'Opposing motor pairs saturate asymmetrically (~91% / ~25%)',
+    },
+    {
+      id: 'cc04-m6',
+      t: 32.0,
+      seq: 806,
+      source: 'FC-01 (SysID 1)',
+      msgType: 'STATUSTEXT',
+      command: 'COURTYARD_IMPACT',
+      signed: true,
+      signatureValid: true,
+      duplicateSeq: false,
+    },
+  ],
+  events: [
+    {
+      id: 'cc04-e1',
+      t: 0.0,
+      severity: 'info',
+      subsystem: 'flight_controller',
+      title: 'Urban Courtyard Scan Initiated',
+      detail: 'Aircraft transits smoothly at 20.0 m AGL with nominal attitude sensors.',
+    },
+    {
+      id: 'cc04-e2',
+      t: 10.0,
+      severity: 'info',
+      subsystem: 'gps_module',
+      title: 'Minor Wall Multipath Ripple',
+      detail: 'GPS–IMU residual ticks briefly to 0.7 m near courtyard wall and clears.',
+    },
+    {
+      id: 'cc04-e3',
+      t: 15.0,
+      severity: 'critical',
+      subsystem: 'flight_controller',
+      title: 'Aliased 16 Hz Gyro Control-Band Interference',
+      detail: 'High-frequency interference aliases into 16 Hz gyro band; gyro rate diverges from accel.',
+    },
+    {
+      id: 'cc04-e4',
+      t: 16.5,
+      severity: 'critical',
+      subsystem: 'flight_controller',
+      title: 'Opposing-Pair Counter-Steering Flip',
+      detail: 'Autopilot drives M1/M4 to ~91% and M2/M3 to ~25%, rolling a healthy airframe.',
+    },
+    {
+      id: 'cc04-e5',
+      t: 19.5,
+      severity: 'critical',
+      subsystem: 'flight_controller',
+      title: 'Gyro–Accel Attitude Delta > 22°',
+      detail: 'Attitude disagreement peaks above 26° while GPS and Baro stay locked.',
+    },
+    {
+      id: 'cc04-e6',
+      t: 32.0,
+      severity: 'critical',
+      subsystem: 'flight_controller',
+      title: 'Courtyard Concrete Impact',
+      detail: 'Aircraft impacts courtyard pad inverted at -52° roll.',
+    },
+  ],
+  clues: [
+    {
+      id: 'cc04-c1',
+      panel: 'vibration',
+      subsystem: 'flight_controller',
+      timestamp: 15.0,
+      label: 'Aliased 16 Hz Control-Band Spike',
+      summary: 'Spectrum spikes at 16 Hz (1.23 g) inside the 8–28 Hz control band while the 115–180 Hz motor RPM band stays flat (< 0.2 g).',
+      isPrimaryEvidence: true,
+      isRedHerring: false,
+      explanation:
+        'When high-frequency interference exceeds the MEMS gyro Nyquist rate, it aliases down into the 8–28 Hz control loop without any propeller RPM fault.',
+    },
+    {
+      id: 'cc04-c2',
+      panel: 'gps_imu',
+      subsystem: 'flight_controller',
+      timestamp: 19.5,
+      label: '26.4° Gyro–Accel Attitude Divergence',
+      summary: 'Gyro-vs-accelerometer attitude delta climbs past 22° (peaking at 26.4°) while GPS-vs-IMU position residual remains < 0.8 m.',
+      isPrimaryEvidence: true,
+      isRedHerring: false,
+      explanation:
+        'A sharp split between MEMS gyro integration and the accelerometer gravity vector indicates corrupted gyro rate estimation rather than GPS spoofing.',
+    },
+    {
+      id: 'cc04-c3',
+      panel: 'timeline',
+      subsystem: 'flight_controller',
+      timestamp: 16.5,
+      label: 'Opposing-Pair Counter-Steering Roll Flip',
+      summary: 'Healthy opposing motor pairs drive asymmetrically (M1/M4 ~91%, M2/M3 ~25%) as FC reacts to phantom roll.',
+      isPrimaryEvidence: true,
+      isRedHerring: false,
+      explanation:
+        'Unlike a single sheared blade pinned at 100% PWM, paired asymmetric commands reflect the controller trying to arrest an illusory tilt.',
+    },
+    {
+      id: 'cc04-c4',
+      panel: 'gps_imu',
+      subsystem: 'gps_module',
+      timestamp: 10.0,
+      label: 'Transient Courtyard Multipath (< 0.8 m)',
+      summary: 'Brief 0.7 m GPS–IMU ripple near courtyard walls clears cleanly before fault onset.',
+      isPrimaryEvidence: false,
+      isRedHerring: true,
+      explanation:
+        'A sub-meter multipath reflection is benign environmental noise, far below > 10 m GPS spoofing.',
+    },
+    {
+      id: 'cc04-c5',
+      panel: 'message_log',
+      subsystem: 'telemetry_radio',
+      timestamp: 18.0,
+      label: 'Signed MAVLink Stream Intact',
+      summary: 'Every MAVLink packet carries valid cryptographic signatures and monotonic sequence numbers.',
+      isPrimaryEvidence: false,
+      isRedHerring: true,
+      explanation:
+        'No external command injection or sequence collision occurred on the telemetry radio link.',
+    },
+  ],
+  mitigations: [
+    'Use redundant dual-IMU sensors from distinct MEMS families with automatic attitude cross-checking and failover.',
+    'Mount the flight controller stack on mechanical acoustic/vibration isolation foam to attenuate interference before it reaches the gyro die.',
+    'Enable gyro-vs-accelerometer innovation gating so sustained > 10° attitude disagreement triggers controlled descent rather than full-authority counter-steering.',
+    'Apply hardware anti-aliasing low-pass filters and randomized IMU sampling jitter so external tones cannot alias cleanly into the control band.',
+  ],
+};
+
+export const HANDCRAFTED_CASES: readonly CaseData[] = [case01, case02, case03, case04];
 
 export function getCaseById(id: string): CaseData | undefined {
   return HANDCRAFTED_CASES.find((c) => c.id === id);

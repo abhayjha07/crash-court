@@ -9,15 +9,17 @@ const VALID_PANELS = new Set<EvidencePanelId>(EVIDENCE_PANELS.map((p) => p.id));
 const VALID_SUBSYSTEMS = new Set<ComponentId>(SUBSYSTEMS.map((s) => s.id));
 
 describe('Handcrafted Cases — Structural & Forensic Invariants', () => {
-  it('provides 3 distinct handcrafted cases covering the 3 Step-1 causes', () => {
-    expect(HANDCRAFTED_CASES).toHaveLength(3);
+  it('provides 4 distinct handcrafted cases covering all 4 v1.0 causes', () => {
+    expect(HANDCRAFTED_CASES).toHaveLength(4);
     const ids = new Set(HANDCRAFTED_CASES.map((c) => c.id));
     const codes = new Set(HANDCRAFTED_CASES.map((c) => c.code));
     const causes = new Set(HANDCRAFTED_CASES.map((c) => c.trueCause));
 
-    expect(ids.size).toBe(3);
-    expect(codes.size).toBe(3);
-    expect(causes).toEqual(new Set(['gps_spoofing', 'command_injection', 'mechanical_fault']));
+    expect(ids.size).toBe(4);
+    expect(codes.size).toBe(4);
+    expect(causes).toEqual(
+      new Set(['gps_spoofing', 'command_injection', 'mechanical_fault', 'sensor_attack']),
+    );
   });
 
   for (const c of HANDCRAFTED_CASES) {
@@ -142,5 +144,29 @@ describe('Handcrafted Cases — Structural & Forensic Invariants', () => {
 
     const bin290 = c.vibrationSpectrum.find((b) => b.freqHz === 290);
     expect(bin290?.magnitudeG).toBeGreaterThan(0.5);
+  });
+
+  it('enforces signal-to-cause physics invariants for CC-04 (sensor_attack)', () => {
+    const c = HANDCRAFTED_CASES.find((item) => item.trueCause === 'sensor_attack');
+    expect(c).toBeDefined();
+    if (!c) return;
+
+    const summary = summarizeCaseSignals(c);
+    expect(summary.peakResidualM).toBeLessThanOrEqual(2.2);
+    expect(summary.anomalousMessageCount).toBe(0);
+    expect(summary.dominantFreqHz).toBe(16);
+    expect(summary.dominantFreqMagnitudeG).toBeGreaterThanOrEqual(0.75);
+
+    const rpmBins = c.vibrationSpectrum.filter((b) => b.freqHz >= 115 && b.freqHz <= 180);
+    for (const bin of rpmBins) {
+      expect(bin.magnitudeG).toBeLessThanOrEqual(0.4);
+    }
+
+    const maxGyroDelta = Math.max(...c.frames.map((f) => f.gyroAccelDeltaDeg));
+    expect(maxGyroDelta).toBeGreaterThanOrEqual(22);
+
+    const maxPwm = Math.max(...summary.maxMotorPwm);
+    expect(maxPwm).toBeLessThan(97);
+    expect(maxPwm).toBeGreaterThanOrEqual(88);
   });
 });

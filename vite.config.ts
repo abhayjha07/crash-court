@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+  base: './',
   plugins: [react(), tailwindcss()],
   build: {
     // Vite 8 (Rolldown): priority codeSplitting prevents vendor-3d from pulling React into the 3D chunk.

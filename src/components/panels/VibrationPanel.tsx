@@ -10,6 +10,12 @@ import {
   YAxis,
 } from 'recharts';
 import { AlertTriangle } from 'lucide-react';
+import {
+  MECH_PRIMARY_FREQ_MAX_HZ,
+  MECH_PRIMARY_FREQ_MIN_HZ,
+  SENSOR_PRIMARY_ALIAS_MAX_HZ,
+  SENSOR_PRIMARY_ALIAS_MIN_HZ,
+} from '../../domain/forensicThresholds';
 import { MOTOR_SATURATION_THRESHOLD_PCT } from '../../domain/telemetryBuilder';
 import type { ClueDefinition, TelemetryFrame, VibrationBin } from '../../domain/types';
 import { ClueStrip } from '../ClueStrip';
@@ -40,9 +46,25 @@ export function VibrationPanel({
   onJumpToTime,
 }: VibrationPanelProps) {
   let peakBin = spectrum[0];
+  let aliasBandPeakG = 0;
+  let rpmBandPeakG = 0;
   for (const bin of spectrum) {
     if (!peakBin || bin.magnitudeG > peakBin.magnitudeG) {
       peakBin = bin;
+    }
+    if (
+      bin.freqHz >= SENSOR_PRIMARY_ALIAS_MIN_HZ &&
+      bin.freqHz <= SENSOR_PRIMARY_ALIAS_MAX_HZ &&
+      bin.magnitudeG > aliasBandPeakG
+    ) {
+      aliasBandPeakG = bin.magnitudeG;
+    }
+    if (
+      bin.freqHz >= MECH_PRIMARY_FREQ_MIN_HZ &&
+      bin.freqHz <= MECH_PRIMARY_FREQ_MAX_HZ &&
+      bin.magnitudeG > rpmBandPeakG
+    ) {
+      rpmBandPeakG = bin.magnitudeG;
     }
   }
 
@@ -96,13 +118,18 @@ export function VibrationPanel({
       <div className="grid gap-4 lg:grid-cols-3">
         {/* FFT Spectrum */}
         <div className="rounded-md border border-[#1F2937] bg-[#0B0F14] p-3 lg:col-span-2">
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase">
               Frame Vibration FFT Spectrum (Hz vs g)
             </h3>
-            <span className="font-mono text-[11px] tabular-nums text-[#94A3B8]">
-              Alert threshold: 0.40 g
-            </span>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tabular-nums text-[#94A3B8]">
+              <span className="rounded border border-[#1F2937] bg-[#11161D] px-1.5 py-0.5">
+                Control/Aliasing: 8–28 Hz ({aliasBandPeakG.toFixed(2)}g)
+              </span>
+              <span className="rounded border border-[#1F2937] bg-[#11161D] px-1.5 py-0.5">
+                Motor 1x RPM: 115–180 Hz ({rpmBandPeakG.toFixed(2)}g)
+              </span>
+            </div>
           </div>
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">

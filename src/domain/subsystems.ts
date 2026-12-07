@@ -42,8 +42,8 @@ export const SUBSYSTEMS: readonly SubsystemMeta[] = [
     id: 'flight_controller',
     name: 'Flight Controller / IMU',
     shortName: 'FC & IMU',
-    defaultPanel: 'flight_path',
-    roleSummary: 'Attitude estimator, EKF fusion, and mode state machine driving control outputs.',
+    defaultPanel: 'gps_imu',
+    roleSummary: 'Attitude estimator, MEMS gyro/accel fusion, and mode state machine.',
   },
   {
     id: 'telemetry_radio',
@@ -72,9 +72,9 @@ export const EVIDENCE_PANELS: readonly EvidencePanelMeta[] = [
   {
     id: 'gps_imu',
     shortcut: '2',
-    label: 'GPS vs Motion (IMU)',
-    shortLabel: 'GPS vs IMU',
-    description: 'EKF position residual divergence and horizontal velocity consistency check.',
+    label: 'GPS & IMU Sensor Consistency',
+    shortLabel: 'GPS / IMU Check',
+    description: 'EKF position residual, horizontal velocity, and gyro-vs-accelerometer attitude check.',
   },
   {
     id: 'message_log',

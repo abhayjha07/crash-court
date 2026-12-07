@@ -109,6 +109,7 @@ export function interpolateTelemetryFrame(
       lerp(f0.motorPwm[3], f1.motorPwm[3], alpha),
     ],
     vibrationRmsG: lerp(f0.vibrationRmsG, f1.vibrationRmsG, alpha),
+    gyroAccelDeltaDeg: lerp(f0.gyroAccelDeltaDeg, f1.gyroAccelDeltaDeg, alpha),
     batteryV: lerp(f0.batteryV, f1.batteryV, alpha),
   };
 }
@@ -225,13 +226,13 @@ function resolvePeakAnomaly(caseData: CaseData): { t: number; label: string } {
     return { t: peakVibFrame.t, label: 'Peak Rotor Imbalance' };
   }
 
-  let peakVibFrame = getFrameAtTime(caseData.frames, onset);
+  let peakDeltaFrame = getFrameAtTime(caseData.frames, onset);
   for (const f of caseData.frames) {
-    if (f.t >= onset && f.t <= impact && f.vibrationRmsG > peakVibFrame.vibrationRmsG) {
-      peakVibFrame = f;
+    if (f.t >= onset && f.t <= impact && f.gyroAccelDeltaDeg > peakDeltaFrame.gyroAccelDeltaDeg) {
+      peakDeltaFrame = f;
     }
   }
-  return { t: peakVibFrame.t, label: 'Peak Gyro Resonance' };
+  return { t: peakDeltaFrame.t, label: 'Peak Gyro–Accel Split' };
 }
 
 export function buildPostVerdictMarkers(

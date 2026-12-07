@@ -38,6 +38,7 @@ export interface TelemetryFrame {
   gpsVelMs: number;
   motorPwm: [number, number, number, number];
   vibrationRmsG: number;
+  gyroAccelDeltaDeg: number;
   batteryV: number;
 }
 

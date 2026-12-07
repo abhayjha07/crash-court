@@ -40,12 +40,28 @@ export interface SpectrumPeak {
 export function buildVibrationSpectrum(
   peaks: readonly SpectrumPeak[],
   baselineFloorG = 0.11,
-  minFreqHz = 20,
+  minFreqHz?: number,
   maxFreqHz = 340,
   stepHz = 5,
 ): VibrationBin[] {
+  const frequencies: number[] = [];
+
+  if (minFreqHz === undefined) {
+    // High-resolution low band (8–36 Hz, step 2 Hz) captures aliased control-band tones
+    for (let f = 8; f <= 36; f += 2) {
+      frequencies.push(f);
+    }
+    for (let f = 40; f <= maxFreqHz; f += stepHz) {
+      frequencies.push(f);
+    }
+  } else {
+    for (let f = minFreqHz; f <= maxFreqHz; f += stepHz) {
+      frequencies.push(f);
+    }
+  }
+
   const bins: VibrationBin[] = [];
-  for (let freq = minFreqHz; freq <= maxFreqHz; freq += stepHz) {
+  for (const freq of frequencies) {
     const ripple =
       Math.sin(freq * 0.17) * 0.025 +
       Math.cos(freq * 0.09) * 0.018 +
@@ -68,7 +84,11 @@ export function buildVibrationSpectrum(
 export interface TrajectoryInput {
   durationSec: number;
   stepSec?: number;
-  sampleAt: (t: number) => Omit<TelemetryFrame, 't' | 'gpsImuResidualM'>;
+  sampleAt: (
+    t: number,
+  ) => Omit<TelemetryFrame, 't' | 'gpsImuResidualM' | 'gyroAccelDeltaDeg'> & {
+    gyroAccelDeltaDeg?: number;
+  };
 }
 
 export function buildTelemetryFrames(input: TrajectoryInput): TelemetryFrame[] {
@@ -110,6 +130,10 @@ export function buildTelemetryFrames(input: TrajectoryInput): TelemetryFrame[] {
         roundTo(raw.motorPwm[3], 1),
       ],
       vibrationRmsG: roundTo(raw.vibrationRmsG, 3),
+      gyroAccelDeltaDeg: roundTo(
+        raw.gyroAccelDeltaDeg ?? 0.65 + Math.abs(Math.sin(t * 0.8)) * 0.45,
+        2,
+      ),
       batteryV: roundTo(raw.batteryV, 2),
     });
   }

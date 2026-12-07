@@ -113,7 +113,7 @@ export function CaseDesk({
           <span className="font-mono text-xs text-[#94A3B8]">2 Hz Synchronized Flight Logs</span>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {cases.map((c) => {
             const progress = progressByCase[c.id];
             const diffBadge =

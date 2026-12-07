@@ -37,6 +37,7 @@ The domain model is pre-designed so Steps 2–6 require zero schema rewrites:
   - `gpsVelMs`: GPS-reported horizontal speed (m/s)
   - `motorPwm`: `[m1, m2, m3, m4]` motor command percentages (`0–100`)
   - `vibrationRmsG`: broadband frame vibration RMS (g)
+  - `gyroAccelDeltaDeg`: attitude disagreement between gyro integration and accelerometer reference (deg)
   - `batteryV`: pack voltage (V)
 - `VibrationBin`: `{ freqHz: number; magnitudeG: number }`
 - `MavlinkMessage`: `{ id: string; t: number; seq: number; source: string; msgType: string; command: string; signed: boolean; signatureValid: boolean; duplicateSeq: boolean; notes?: string }`
@@ -52,35 +53,28 @@ The domain model is pre-designed so Steps 2–6 require zero schema rewrites:
 | :--- | :--- | :--- | :--- |
 | `gps_spoofing` | Smooth `gpsPos` / `gpsAltM` drift from `truePos` / `baroAltM`; `gpsImuResidualM > 10 m` | Cleanly signed, monotonic `seq` | Nominal spectrum (`< 0.25 g`), balanced PWM (`55–65%`) |
 | `command_injection` | Tight GPS-IMU lock (`residual < 1 m`) until sudden uncommanded maneuver | Duplicate `seq`, unsigned or invalid-signature `SET_MODE` / `SET_ATTITUDE_TARGET` from rogue `sysid` | Nominal until physical ground impact |
-| `mechanical_fault` | Tight GPS-IMU lock (`residual < 2 m`), steep roll toward damaged arm | Cleanly signed, monotonic `seq` | Sharp 1x/2x RPM harmonic peaks (`145 Hz`, `290 Hz`), damaged motor PWM saturates (`>= 98%`) |
-| `sensor_attack` *(Step 6)* | Tight GPS-IMU lock initially; false attitude integration causes erratic drift | Cleanly signed, monotonic `seq` | Acoustic-aliasing resonance spike near gyro natural frequency; motors oscillate asymmetrically |
+| `mechanical_fault` | Tight GPS-IMU lock (`residual < 2 m`), steep roll toward damaged arm | Cleanly signed, monotonic `seq` | Sharp 1x/2x RPM harmonic peaks (`115–180 Hz`), damaged motor PWM saturates (`>= 97%`) |
+| `sensor_attack` | Tight GPS-IMU lock (`residual <= 2.2 m`); `gyroAccelDeltaDeg >= 18°` | Cleanly signed, monotonic `seq` | Aliased control-band spike (`8–28 Hz` `>= 0.75 g`), clean RPM band; opposing motor pairs drive asymmetrically |
 
 ---
 
-## 4. 6-Step Implementation Roadmap
+## 4. 6-Step Implementation Roadmap — v1.0 Complete
 
-1. **Step 1 — Core Architecture, Schema, 3 Handcrafted Cases & 2D Forensic Workbench**
+1. **Step 1 (Complete) — Core Architecture, Schema, Handcrafted Cases & 2D Forensic Workbench**
    - Vite + React + TypeScript + Tailwind CSS + Recharts + Lucide React + Vitest.
    - `SPEC.md` and `AGENT_RULES.md`.
    - `src/domain/types.ts` and deterministic `src/domain/telemetryBuilder.ts` (2 Hz, `0.5s` step).
-   - 3 hand-crafted cases (`CC-01: Ghost Drift`, `CC-02: Rogue Override`, `CC-03: Blade Shear`) in `src/data/handcraftedCases.ts`.
-   - Home / Case Desk screen, Case Brief view, and 3-column Investigation Workspace (Subsystem selector, 5 Evidence Panels with keyboard shortcuts `1–5`, synced Flight Time Scrubber, Evidence Pinboard).
-   - Vitest invariant suite (`src/domain/__tests__/cases.test.ts`) + initial git commit.
-2. **Step 2 — Verdict Submission, Scoring & Mitigation Guide**
-   - Interactive Verdict modal/screen selecting root cause + reviewing pinned evidence.
-   - Pure domain scoring rubric (`src/domain/scoring.ts`): cause accuracy + pinned evidence precision/recall + red-herring penalty.
-   - Plain-English clue breakdown and defensive engineering mitigation guide (`mitigations[]`).
-3. **Step 3 — 3D Crash Scene Diorama (`@react-three/fiber` + `@react-three/drei`)**
-   - Procedural low-poly 3D crash site diorama (shed roof, delivery pad, tree line) and quadcopter model.
-   - Orbit/focus camera controls, clickable drone subsystems synced directly to the Left Column and Evidence Panels, X-Ray frame toggle, and graceful WebGL/2D fallback.
-4. **Step 4 — 3D "Reconstruct Flight" Replay Mode**
-   - Dual 3D flight paths (`truePos` IMU track vs `gpsPos` reported track) and live drone attitude playback synced to the 2D scrubber `t`.
-   - Post-verdict 3D anomaly markers (strictly hidden prior to verdict submission).
-5. **Step 5 — Seeded PRNG Procedural Case Generator**
-   - Deterministic Mulberry32/xorshift PRNG generator (`src/domain/caseGenerator.ts`) supporting `?seed=...&diff=...` shareable URLs.
-   - Easy / Medium / Hard difficulty modes introducing strictly benign red herrings (e.g., normal battery sag, minor wind gust) without violating physical cause invariants.
-   - Generator property & invariant test suite.
-6. **Step 6 — 4th Cause (`sensor_attack`), Documentation & Deployment**
-   - Add `sensor_attack` (gyro acoustic aliasing) to handcrafted/procedural catalog.
-   - Production `README.md` with synthetic telemetry notice, architecture overview, and screenshot/GIF capture guide.
-   - GitHub Pages & Netlify static deployment configuration.
+   - Handcrafted dossiers (`CC-01: Ghost Drift`, `CC-02: Rogue Override`, `CC-03: Blade Shear`) in `src/data/handcraftedCases.ts`.
+   - Case Desk, Case Brief, and 3-column Investigation Workspace (Subsystem selector, 5 Evidence Panels with `1–5` shortcuts, Flight Time Scrubber, Evidence Pinboard).
+2. **Step 2 (Complete) — Verdict Submission, Scoring & Mitigation Guide**
+   - Accessible `<dialog>` Verdict modal + anti-gaming 100-point rubric (`src/domain/scoring.ts`).
+   - NTSB-style post-verdict forensic report, defensive mitigations, and safe `localStorage` persistence (`src/lib/progressStorage.ts`).
+3. **Step 3 (Complete) — 3D Crash Scene Diorama (`@react-three/fiber` + `@react-three/drei`)**
+   - Procedural low-poly 3D crash site diorama and clickable quadcopter subsystems synced to 2D panels, X-Ray frame cutaway (`X`), smooth camera rig (`R`), lazy chunking, and 2D WebGL fallback.
+4. **Step 4 (Complete) — 3D "Reconstruct Flight" Replay Mode**
+   - Dual 3D flight paths (`truePos` IMU vs `gpsPos` reported), 60 fps `requestAnimationFrame` attitude playback synced to 2D charts, Follow camera, and post-verdict 3D markers strictly gated behind verdict submission.
+5. **Step 5 (Complete) — Seeded PRNG Procedural Case Generator**
+   - Deterministic Mulberry32 generator (`src/domain/caseGenerator.ts`) with `?seed=...&diff=...` shareable URLs, `Easy`/`Medium`/`Hard` red herrings, and mathematical non-ambiguity thresholds (`src/domain/forensicThresholds.ts`).
+6. **Step 6 (Complete) — 4th Cause (`sensor_attack`), Documentation & Static Deployment**
+   - Added `sensor_attack` (MEMS gyro aliasing) across `CC-04: Phantom Roll`, procedural generator, 2D panels, and 3D replay markers.
+   - Added relative Vite base (`base: './'`), `netlify.toml`, GitHub Pages CI/CD workflow (`.github/workflows/deploy.yml`), and production `README.md`.
