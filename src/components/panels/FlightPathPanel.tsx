@@ -88,44 +88,36 @@ export function FlightPathPanel({
   }));
 
   return (
-    <div className="space-y-3.5 text-[#2B2118]">
+    <div className="space-y-3.5 text-[#F2F0EA]">
       <PanelQuestionBanner
         question="Does GPS track match true flight path and barometric altitude?"
         baseline="Normal: GPS & baro altitudes track together (< 2m gap) · Suspicious: tracks split apart mid-flight."
       />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
-          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
-            TRUE POS (E, N)
-          </div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#2B2118]">
+        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
+          <div className="font-mono text-[10px] text-[#7A838E]">TRUE POS (E, N)</div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#E2B753]">
             {activeFrame.truePos[0].toFixed(1)}m, {activeFrame.truePos[1].toFixed(1)}m
           </div>
         </div>
-        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
-          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
-            GPS POS (E, N)
-          </div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#4C6E8A]">
+        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
+          <div className="font-mono text-[10px] text-[#7A838E]">GPS POS (E, N)</div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#5B8FB9]">
             {activeFrame.gpsPos[0].toFixed(1)}m, {activeFrame.gpsPos[1].toFixed(1)}m
           </div>
         </div>
-        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
-          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
-            BARO ALTITUDE
-          </div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#2B2118]">
+        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
+          <div className="font-mono text-[10px] text-[#7A838E]">BARO ALTITUDE</div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#F2F0EA]">
             {activeFrame.baroAltM.toFixed(2)} m
           </div>
         </div>
-        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
-          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
-            GPS ALT / SPLIT
-          </div>
+        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
+          <div className="font-mono text-[10px] text-[#7A838E]">GPS ALT / SPLIT</div>
           <div
             className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-              altSplitM > 2.5 ? 'text-[#B3261E]' : 'text-[#2B2118]'
+              altSplitM > 2.5 ? 'text-[#FF4D1A]' : 'text-[#F2F0EA]'
             }`}
           >
             {activeFrame.gpsAltM.toFixed(2)} m ({altSplitM.toFixed(1)}m)
@@ -135,18 +127,18 @@ export function FlightPathPanel({
 
       <div className="grid gap-3.5 lg:grid-cols-2">
         {/* Top-down 2D ENU Flight Path */}
-        <div className="graph-paper rounded-[2px] border border-[#C9B99B] p-3">
+        <div className="hw-grid border border-[#242930] p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="font-stamp text-[11px] tracking-wider text-[#2B2118] uppercase">
-              2D Top-Down Track (E / N)
+            <h3 className="font-mono text-[11px] font-semibold tracking-wider text-[#F2F0EA] uppercase">
+              2D TOP-DOWN TRACK (E / N)
             </h3>
             <div className="flex items-center gap-3 font-mono text-[10px]">
-              <span className="inline-flex items-center gap-1 text-[#2B2118]">
-                <span className="h-2 w-2 rounded-full bg-[#2B2118]" />
+              <span className="inline-flex items-center gap-1 text-[#E2B753]">
+                <span className="h-2 w-2 bg-[#E2B753]" />
                 True IMU
               </span>
-              <span className="inline-flex items-center gap-1 text-[#4C6E8A]">
-                <span className="h-2 w-2 rounded-full bg-[#4C6E8A]" />
+              <span className="inline-flex items-center gap-1 text-[#5B8FB9]">
+                <span className="h-2 w-2 bg-[#5B8FB9]" />
                 GPS Track
               </span>
             </div>
@@ -167,7 +159,7 @@ export function FlightPathPanel({
                       y1={pos}
                       x2={svgSize - pad}
                       y2={pos}
-                      stroke="#D8CBB0"
+                      stroke="#242930"
                       strokeDasharray="3 3"
                     />
                     <line
@@ -175,7 +167,7 @@ export function FlightPathPanel({
                       y1={pad}
                       x2={pos}
                       y2={svgSize - pad}
-                      stroke="#D8CBB0"
+                      stroke="#242930"
                       strokeDasharray="3 3"
                     />
                   </g>
@@ -188,13 +180,13 @@ export function FlightPathPanel({
                 width={plotSpan}
                 height={plotSpan}
                 fill="none"
-                stroke="#C9B99B"
+                stroke="#242930"
               />
 
               {/* GPS Reported Path */}
               <polyline
                 fill="none"
-                stroke="#4C6E8A"
+                stroke="#5B8FB9"
                 strokeWidth="2"
                 strokeDasharray="4 3"
                 points={gpsPathPoints}
@@ -203,7 +195,7 @@ export function FlightPathPanel({
               {/* True IMU Path */}
               <polyline
                 fill="none"
-                stroke="#2B2118"
+                stroke="#E2B753"
                 strokeWidth="2.5"
                 points={truePathPoints}
               />
@@ -215,7 +207,7 @@ export function FlightPathPanel({
                   cy={projectY(onsetFrame.truePos[1])}
                   r="6"
                   fill="none"
-                  stroke="#B47B1B"
+                  stroke="#FF4D1A"
                   strokeWidth="2"
                 />
               )}
@@ -225,8 +217,8 @@ export function FlightPathPanel({
                 cx={projectX(lastFrame.truePos[0])}
                 cy={projectY(lastFrame.truePos[1])}
                 r="5"
-                fill={postVerdictReview ? '#B3261E' : '#6B5B4A'}
-                stroke="#F2E9D5"
+                fill={postVerdictReview ? '#EF4444' : '#7A838E'}
+                stroke="#0A0B0D"
                 strokeWidth="1.5"
               />
 
@@ -235,25 +227,24 @@ export function FlightPathPanel({
                 cx={projectX(activeFrame.gpsPos[0])}
                 cy={projectY(activeFrame.gpsPos[1])}
                 r="4.5"
-                fill="#4C6E8A"
-                stroke="#F2E9D5"
+                fill="#5B8FB9"
+                stroke="#0A0B0D"
                 strokeWidth="1.5"
               />
               <circle
                 cx={projectX(activeFrame.truePos[0])}
                 cy={projectY(activeFrame.truePos[1])}
                 r="5"
-                fill="#D9A441"
-                stroke="#2B2118"
+                fill="#E2B753"
+                stroke="#F2F0EA"
                 strokeWidth="1.5"
               />
 
-              {/* Compass & labels */}
               <text
                 x={svgSize / 2}
                 y={15}
                 textAnchor="middle"
-                fill="#6B5B4A"
+                fill="#7A838E"
                 fontSize="10"
                 fontFamily="IBM Plex Mono, monospace"
               >
@@ -263,7 +254,7 @@ export function FlightPathPanel({
                 x={svgSize - 6}
                 y={svgSize / 2}
                 textAnchor="end"
-                fill="#6B5B4A"
+                fill="#7A838E"
                 fontSize="10"
                 fontFamily="IBM Plex Mono, monospace"
               >
@@ -272,7 +263,7 @@ export function FlightPathPanel({
               <text
                 x={pad}
                 y={svgSize - 8}
-                fill="#6B5B4A"
+                fill="#7A838E"
                 fontSize="10"
                 fontFamily="IBM Plex Mono, monospace"
               >
@@ -282,7 +273,7 @@ export function FlightPathPanel({
                 x={svgSize - pad}
                 y={svgSize - 8}
                 textAnchor="end"
-                fill={postVerdictReview ? '#B3261E' : '#6B5B4A'}
+                fill={postVerdictReview ? '#EF4444' : '#7A838E'}
                 fontSize="10"
                 fontFamily="IBM Plex Mono, monospace"
               >
@@ -295,53 +286,53 @@ export function FlightPathPanel({
         </div>
 
         {/* Baro vs GPS Altitude Time Series */}
-        <div className="graph-paper rounded-[2px] border border-[#C9B99B] p-3">
+        <div className="hw-grid border border-[#242930] p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="font-stamp text-[11px] tracking-wider text-[#2B2118] uppercase">
-              Baro vs GPS Altitude (m)
+            <h3 className="font-mono text-[11px] font-semibold tracking-wider text-[#F2F0EA] uppercase">
+              BARO VS GPS ALTITUDE (M)
             </h3>
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#E4572E]">
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#FF4D1A]">
               t = {currentTimeSec.toFixed(1)}s
             </span>
           </div>
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-                <CartesianGrid stroke="#D8CBB0" strokeDasharray="3 3" />
+                <CartesianGrid stroke="#1C2128" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="t"
                   type="number"
                   domain={[0, 'dataMax']}
-                  stroke="#6B5B4A"
-                  tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
+                  stroke="#242930"
+                  tick={{ fontSize: 10, fill: '#7A838E', fontFamily: 'IBM Plex Mono' }}
                   tickFormatter={(v: number) => `${v}s`}
                 />
                 <YAxis
-                  stroke="#6B5B4A"
-                  tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
+                  stroke="#242930"
+                  tick={{ fontSize: 10, fill: '#7A838E', fontFamily: 'IBM Plex Mono' }}
                   unit="m"
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#1A1612',
-                    border: '1px solid #D9A441',
+                    backgroundColor: '#0D0F12',
+                    border: '1px solid #242930',
                     borderRadius: '2px',
-                    fontSize: '12px',
+                    fontSize: '11px',
                     fontFamily: 'IBM Plex Mono, monospace',
-                    color: '#E8DCC2',
+                    color: '#F2F0EA',
                   }}
                   labelFormatter={(label) => `t = ${label}s`}
                 />
-                <Legend wrapperStyle={{ fontSize: '11px', color: '#2B2118' }} />
+                <Legend wrapperStyle={{ fontSize: '11px', color: '#F2F0EA' }} />
                 {postVerdictReview && (
                   <ReferenceLine
                     x={faultOnsetSec}
-                    stroke="#B47B1B"
+                    stroke="#FF4D1A"
                     strokeWidth={1.5}
                     strokeDasharray="4 2"
                     label={{
                       value: 'Onset',
-                      fill: '#B47B1B',
+                      fill: '#FF4D1A',
                       fontSize: 10,
                       position: 'insideTopRight',
                     }}
@@ -350,12 +341,12 @@ export function FlightPathPanel({
                 {postVerdictReview && (
                   <ReferenceLine
                     x={impactSec}
-                    stroke="#B3261E"
+                    stroke="#EF4444"
                     strokeWidth={1.5}
                     strokeDasharray="4 2"
                     label={{
                       value: 'Impact',
-                      fill: '#B3261E',
+                      fill: '#EF4444',
                       fontSize: 10,
                       position: 'insideBottomRight',
                     }}
@@ -363,7 +354,7 @@ export function FlightPathPanel({
                 )}
                 <ReferenceLine
                   x={currentTimeSec}
-                  stroke="#E4572E"
+                  stroke="#FF4D1A"
                   strokeWidth={1.5}
                   strokeDasharray="3 3"
                 />
@@ -371,7 +362,7 @@ export function FlightPathPanel({
                   type="monotone"
                   dataKey="baroAltM"
                   name="Baro Alt (m)"
-                  stroke="#2B2118"
+                  stroke="#E2B753"
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}
@@ -380,7 +371,7 @@ export function FlightPathPanel({
                   type="monotone"
                   dataKey="gpsAltM"
                   name="GPS Alt (m)"
-                  stroke="#4C6E8A"
+                  stroke="#5B8FB9"
                   strokeWidth={2}
                   strokeDasharray="4 2"
                   dot={false}

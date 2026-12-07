@@ -3,12 +3,22 @@ import { AppHeader } from './components/AppHeader';
 import { CaseBrief } from './components/CaseBrief';
 import { CaseDesk } from './components/CaseDesk';
 import { FieldManualModal } from './components/FieldManualModal';
+import { ReconHudOverlay } from './components/ReconHudOverlay';
 import { ResultScreen } from './components/ResultScreen';
 import { Workspace } from './components/Workspace';
+import { SceneContainer, type SceneQualityMode } from './components/scene/SceneContainer';
 import { HANDCRAFTED_CASES, getCaseById } from './data/handcraftedCases';
 import { MAX_SEED, MIN_SEED, generateCase, isProceduralCaseId } from './domain/caseGenerator';
 import { evaluateVerdict } from './domain/scoring';
-import type { CaseData, CauseId, Difficulty, VerdictResult } from './domain/types';
+import { getSubsystemMeta } from './domain/subsystems';
+import type {
+  CaseData,
+  CauseId,
+  ComponentId,
+  Difficulty,
+  EvidencePanelId,
+  VerdictResult,
+} from './domain/types';
 import {
   type OnboardingState,
   loadOnboardingState,
@@ -21,7 +31,9 @@ import {
   loadCaseProgress,
   recordVerdictProgress,
 } from './lib/progressStorage';
+import { isAudioEnabled, playHoverTick, playInspectPing, toggleAudioEnabled } from './lib/soundFx';
 import { parseCaseQuery, syncUrlToCase } from './lib/urlSeed';
+import { useFlightPlayback } from './lib/useFlightPlayback';
 
 type Screen =
   | { kind: 'desk' }
@@ -65,8 +77,61 @@ export function App() {
     initialRoute.screen.kind === 'desk' && !loadOnboardingState().hasSeenManual,
   );
   const resetDuringManualSessionRef = useRef(false);
+
   const [pinnedByCase, setPinnedByCase] = useState<Record<string, ReadonlySet<string>>>({});
   const [resultsByCase, setResultsByCase] = useState<Record<string, VerdictResult>>({});
+
+  // Attract Mode Home Menu Preview State
+  const [previewCase, setPreviewCase] = useState<CaseData>(HANDCRAFTED_CASES[0]!);
+  const [previewIndex, setPreviewIndex] = useState(0);
+
+  // Recon HUD Optics & Audio State
+  const [audioEnabled, setAudioEnabled] = useState<boolean>(() => isAudioEnabled());
+  const [scanlinesEnabled, setScanlinesEnabled] = useState(true);
+  const yawDegRef = useRef<number>(0);
+
+  // Persistent Live 3D Scene & Workspace Inspection State
+  const [workspaceSceneMode, setWorkspaceSceneMode] = useState<'wreckage' | 'replay'>('wreckage');
+  const [activePanel, setActivePanel] = useState<EvidencePanelId>('flight_path');
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId | null>(null);
+  const [hoveredSubsystem, setHoveredSubsystem] = useState<ComponentId | null>(null);
+  const [inspectedSubsystems, setInspectedSubsystems] = useState<ReadonlySet<ComponentId>>(
+    () => new Set<ComponentId>(),
+  );
+  const [focusSeq, setFocusSeq] = useState(0);
+  const [resetCameraSeq, setResetCameraSeq] = useState(0);
+  const [xrayMode, setXrayMode] = useState(false);
+  const [qualityMode, setQualityMode] = useState<SceneQualityMode>('high');
+  const [showGpsTrack, setShowGpsTrack] = useState(true);
+  const [followDrone, setFollowDrone] = useState(false);
+  const [force2DOnly, setForce2DOnly] = useState(false);
+  const [show2DActive, setShow2DActive] = useState(false);
+
+  const resolveCaseById = (caseId: string): CaseData | undefined =>
+    generatedCases[caseId] ?? getCaseById(caseId);
+
+  const activeCase =
+    screen.kind === 'desk' ? undefined : resolveCaseById(screen.caseId);
+
+  const backdropCase = activeCase ?? previewCase;
+  const maxDurationSec = backdropCase.flightDurationSec;
+
+  const {
+    currentTimeSec,
+    setCurrentTimeSec,
+    isPlaying,
+    setIsPlaying,
+    speed,
+    setSpeed,
+    seek,
+    reset: resetPlayback,
+    togglePlay,
+  } = useFlightPlayback({
+    durationSec: maxDurationSec,
+    initialTimeSec: 0,
+    enableSpaceShortcut: screen.kind === 'workspace',
+  });
 
   useEffect(() => {
     if (screen.kind === 'desk' && !onboarding.hasSeenManual && !autoOpenedManualRef.current) {
@@ -128,26 +193,59 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isManualOpen, handleCloseManual, handleOpenManual]);
 
-  const resolveCaseById = (caseId: string): CaseData | undefined =>
-    generatedCases[caseId] ?? getCaseById(caseId);
-
-  const activeCase =
-    screen.kind === 'desk' ? undefined : resolveCaseById(screen.caseId);
-
   useEffect(() => {
     syncUrlToCase(screen.kind === 'desk' ? null : (activeCase ?? null));
   }, [screen.kind, activeCase]);
 
   const activePins =
     activeCase ? (pinnedByCase[activeCase.id] ?? new Set<string>()) : new Set<string>();
-
   const activeResult = activeCase ? resultsByCase[activeCase.id] : undefined;
+
+  const openWorkspaceSession = useCallback(
+    (caseId: string, reviewMode: boolean, initialTimeSec = 0) => {
+      const target = generatedCases[caseId] ?? getCaseById(caseId);
+      const maxT = target?.flightDurationSec ?? 30;
+      setWorkspaceSceneMode(reviewMode ? 'replay' : 'wreckage');
+      setActivePanel('flight_path');
+      setIsDrawerOpen(false);
+      setSelectedSubsystem(null);
+      setHoveredSubsystem(null);
+      setInspectedSubsystems(new Set<ComponentId>());
+      setFocusSeq(0);
+      setResetCameraSeq(0);
+      setIsPlaying(false);
+      setCurrentTimeSec(Math.min(maxT, Math.max(0, initialTimeSec)));
+      setScreen({ kind: 'workspace', caseId, reviewMode, initialTimeSec });
+    },
+    [generatedCases, setCurrentTimeSec, setIsPlaying],
+  );
 
   const handleOpenGeneratedCase = (seed: number, difficulty: Difficulty) => {
     const created = generateCase(seed, difficulty);
     setGeneratedCases((prev) => ({ ...prev, [created.id]: created }));
+    setPreviewCase(created);
     setScreen({ kind: 'brief', caseId: created.id });
   };
+
+  const handleSelectSubsystem = useCallback(
+    (subsystemId: ComponentId, defaultPanel?: EvidencePanelId) => {
+      playInspectPing();
+      const targetPanel = defaultPanel ?? getSubsystemMeta(subsystemId).defaultPanel;
+      setSelectedSubsystem(subsystemId);
+      setActivePanel(targetPanel);
+      setIsDrawerOpen(true);
+      setFocusSeq((prev) => prev + 1);
+      setInspectedSubsystems((prev) => {
+        if (prev.has(subsystemId)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.add(subsystemId);
+        return next;
+      });
+    },
+    [],
+  );
 
   const handleTogglePin = (caseId: string, clueId: string) => {
     setPinnedByCase((prev) => {
@@ -182,6 +280,7 @@ export function App() {
 
     setResultsByCase((prev) => ({ ...prev, [caseId]: result }));
     setProgressByCase((prev) => recordVerdictProgress(prev, caseId, result));
+    setIsPlaying(false);
     setScreen({ kind: 'result', caseId });
   };
 
@@ -192,7 +291,7 @@ export function App() {
       delete next[caseId];
       return next;
     });
-    setScreen({ kind: 'workspace', caseId, reviewMode: false, initialTimeSec: 0 });
+    openWorkspaceSession(caseId, false, 0);
   };
 
   const getNextCase = (caseId: string) => {
@@ -207,17 +306,85 @@ export function App() {
   };
 
   const nextCase = activeCase ? getNextCase(activeCase.id) : undefined;
+  const handleToggleAudio = useCallback(() => {
+    setAudioEnabled(toggleAudioEnabled());
+  }, []);
+
+  const lastHoveredPartRef = useRef<ComponentId | null>(null);
+  const handleHoverSubsystem = useCallback((id: ComponentId | null) => {
+    if (id && id !== lastHoveredPartRef.current) {
+      playHoverTick();
+    }
+    lastHoveredPartRef.current = id;
+    setHoveredSubsystem(id);
+  }, []);
+
+  const handleYawChange = useCallback((yawDeg: number) => {
+    yawDegRef.current = yawDeg;
+  }, []);
+
+  const postVerdictReview =
+    Boolean(activeResult) && screen.kind === 'workspace' && screen.reviewMode;
+  const showPersistentBackdrop = screen.kind !== 'result';
 
   return (
-    <div
-      className={`min-h-screen text-[#E8DCC2] ${
-        screen.kind === 'workspace' ? 'bg-[#1A1612]' : 'desk-surface'
-      }`}
-    >
-      {screen.kind !== 'workspace' && (
+    <div className="min-h-screen bg-[#0A0B0D] text-[#F2F0EA]">
+      {/* Persistent Living 3D / 2D Recon Scene Across Home, Brief, and Workspace */}
+      {showPersistentBackdrop && (
+        <>
+          <div className="fixed inset-0 z-0">
+            <SceneContainer
+              caseData={backdropCase}
+              sceneMode={screen.kind === 'workspace' ? workspaceSceneMode : 'attract'}
+              previewIndex={previewIndex}
+              onSceneModeChange={(mode) => {
+                if (mode !== 'attract') {
+                  setWorkspaceSceneMode(mode);
+                }
+              }}
+              headless={true}
+              currentTimeSec={currentTimeSec}
+              showVerdictMarkers={postVerdictReview}
+              selectedSubsystem={selectedSubsystem}
+              inspectedSubsystems={inspectedSubsystems}
+              focusSeq={focusSeq}
+              focusFromExternal={true}
+              resetCameraSeq={resetCameraSeq}
+              xrayMode={xrayMode}
+              onXrayModeChange={setXrayMode}
+              qualityMode={qualityMode}
+              onQualityModeChange={setQualityMode}
+              showGpsTrack={showGpsTrack}
+              onShowGpsTrackChange={setShowGpsTrack}
+              followDrone={followDrone}
+              onFollowDroneChange={setFollowDrone}
+              force2DOnly={force2DOnly}
+              onForce2DOnlyChange={setForce2DOnly}
+              onHoverSubsystemChange={handleHoverSubsystem}
+              onWebGLStatusChange={({ show2D }) => setShow2DActive(show2D)}
+              onYawChange={handleYawChange}
+              onSelectSubsystem={(id) => handleSelectSubsystem(id)}
+              onJumpToTime={seek}
+            />
+          </div>
+
+          <ReconHudOverlay
+            yawDegRef={yawDegRef}
+            audioEnabled={audioEnabled}
+            onToggleAudio={handleToggleAudio}
+            scanlinesEnabled={scanlinesEnabled}
+            onToggleScanlines={() => setScanlinesEnabled((prev) => !prev)}
+            placement={screen.kind === 'workspace' ? 'top-left-sub' : 'top-right'}
+          />
+        </>
+      )}
+
+      {screen.kind === 'result' && (
         <AppHeader
           onBackToDesk={() => setScreen({ kind: 'desk' })}
           onOpenManual={() => handleOpenManual('steps')}
+          audioEnabled={audioEnabled}
+          onToggleAudio={handleToggleAudio}
         />
       )}
 
@@ -225,21 +392,31 @@ export function App() {
         <CaseDesk
           cases={HANDCRAFTED_CASES}
           progressByCase={progressByCase}
-          onSelectCase={(caseId) => setScreen({ kind: 'brief', caseId })}
+          previewIndex={previewIndex}
+          audioEnabled={audioEnabled}
+          onToggleAudio={handleToggleAudio}
+          onPreviewCase={(hovered, idx) => {
+            if (hovered) {
+              setPreviewCase(hovered);
+            }
+            setPreviewIndex(idx);
+          }}
+          onSelectCase={(caseId) => {
+            const chosen = resolveCaseById(caseId);
+            if (chosen) {
+              setPreviewCase(chosen);
+            }
+            setScreen({ kind: 'brief', caseId });
+          }}
           onGenerateCase={handleOpenGeneratedCase}
+          onOpenManual={() => handleOpenManual('steps')}
         />
       ) : screen.kind === 'brief' ? (
         <CaseBrief
           caseData={activeCase}
           onBackToDesk={() => setScreen({ kind: 'desk' })}
-          onEnterWorkspace={() =>
-            setScreen({
-              kind: 'workspace',
-              caseId: activeCase.id,
-              reviewMode: false,
-              initialTimeSec: 0,
-            })
-          }
+          onEnterWorkspace={() => openWorkspaceSession(activeCase.id, false, 0)}
+          onOpenManual={() => handleOpenManual('steps')}
         />
       ) : screen.kind === 'result' && activeResult ? (
         <ResultScreen
@@ -248,12 +425,7 @@ export function App() {
           result={activeResult}
           nextCase={nextCase}
           onInspectFaultMoment={() =>
-            setScreen({
-              kind: 'workspace',
-              caseId: activeCase.id,
-              reviewMode: true,
-              initialTimeSec: activeCase.faultOnsetSec,
-            })
+            openWorkspaceSession(activeCase.id, true, activeCase.faultOnsetSec)
           }
           onRetryCase={() => handleRetryCase(activeCase.id)}
           onNextCase={
@@ -274,9 +446,37 @@ export function App() {
           key={activeCase.id}
           caseData={activeCase}
           pinnedClueIds={activePins}
-          postVerdictReview={Boolean(activeResult) && screen.kind === 'workspace' && screen.reviewMode}
-          initialTimeSec={screen.kind === 'workspace' ? (screen.initialTimeSec ?? 0) : 0}
+          postVerdictReview={postVerdictReview}
           dismissedGuidedWalkthrough={onboarding.dismissedGuidedWalkthrough}
+          sceneMode={workspaceSceneMode}
+          onSceneModeChange={setWorkspaceSceneMode}
+          activePanel={activePanel}
+          onActivePanelChange={setActivePanel}
+          isDrawerOpen={isDrawerOpen}
+          onDrawerOpenChange={setIsDrawerOpen}
+          selectedSubsystem={selectedSubsystem}
+          hoveredSubsystem={hoveredSubsystem}
+          inspectedSubsystems={inspectedSubsystems}
+          onSelectSubsystem={handleSelectSubsystem}
+          xrayMode={xrayMode}
+          onXrayModeChange={setXrayMode}
+          qualityMode={qualityMode}
+          onQualityModeChange={setQualityMode}
+          showGpsTrack={showGpsTrack}
+          onShowGpsTrackChange={setShowGpsTrack}
+          followDrone={followDrone}
+          onFollowDroneChange={setFollowDrone}
+          force2DOnly={force2DOnly}
+          onForce2DOnlyChange={setForce2DOnly}
+          show2DActive={show2DActive}
+          onResetCamera={() => setResetCameraSeq((prev) => prev + 1)}
+          currentTimeSec={currentTimeSec}
+          isPlaying={isPlaying}
+          speed={speed}
+          onTogglePlay={togglePlay}
+          onSeek={seek}
+          onResetPlayback={resetPlayback}
+          onSpeedChange={setSpeed}
           onDismissGuidedWalkthrough={() => setOnboarding(setGuidedWalkthroughDismissed(true))}
           onOpenManual={handleOpenManual}
           onTogglePin={(clueId) => handleTogglePin(activeCase.id, clueId)}

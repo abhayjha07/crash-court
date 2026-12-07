@@ -12,22 +12,27 @@ export interface CameraFocusRequest {
 }
 
 interface CameraRigProps {
-  mode: 'wreckage' | 'replay';
+  mode: 'attract' | 'wreckage' | 'replay';
+  previewIndex?: number;
   focusRequest: CameraFocusRequest;
   crashRotationDeg: readonly [number, number, number];
   followDrone?: boolean;
   followPosition?: readonly [number, number, number];
+  onYawChange?: (yawDeg: number) => void;
 }
 
 const DEG_TO_RAD = Math.PI / 180;
+const RAD_TO_DEG = 180 / Math.PI;
 const FOLLOW_OFFSET = new THREE.Vector3(2.8, 2.0, 2.8);
 
 export function CameraRig({
   mode,
+  previewIndex = 0,
   focusRequest,
   crashRotationDeg,
   followDrone = false,
   followPosition,
+  onYawChange,
 }: CameraRigProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
   const { camera } = useThree();
@@ -39,11 +44,37 @@ export function CameraRig({
   const prevFollowRef = useRef<THREE.Vector3 | null>(null);
   const latestFollowRef = useRef(new THREE.Vector3(0, 0.25, 0));
 
+  // Mouse cursor parallax state (-1..1), purely ref-driven for 60fps
+  const cursorTargetRef = useRef({ x: 0, y: 0 });
+  const cursorSmoothRef = useRef({ x: 0, y: 0 });
+  const attractPreviewAngleRef = useRef(0);
+  const attractTargetVec = useRef(new THREE.Vector3());
+  const attractRightVec = useRef(new THREE.Vector3());
+  const lastReportedYawRef = useRef(-999);
+
   if (followPosition) {
     latestFollowRef.current.set(followPosition[0], followPosition[1], followPosition[2]);
   }
 
   useEffect(() => {
+    if (mode !== 'attract') {
+      return;
+    }
+    const handlePointerMove = (e: PointerEvent) => {
+      const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      cursorTargetRef.current.x = Math.max(-1, Math.min(1, nx));
+      cursorTargetRef.current.y = Math.max(-1, Math.min(1, ny));
+    };
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', handlePointerMove);
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode === 'attract') {
+      isLerpingRef.current = false;
+      return;
+    }
     const { preset, applyDroneTilt } = focusRequest;
     const targetVec = new THREE.Vector3(...preset.target);
     const posVec = new THREE.Vector3(...preset.position);
@@ -68,9 +99,9 @@ export function CameraRig({
     desiredTargetRef.current.copy(targetVec);
     isLerpingRef.current = true;
     prevFollowRef.current = null;
-  }, [focusRequest, crashRotationDeg]);
+  }, [mode, focusRequest, crashRotationDeg]);
 
-  // When toggling Follow Drone on, gently snap to follow offset around current drone position
+  // Snap smoothly to follow offset in replay mode
   useEffect(() => {
     if (mode !== 'replay' || !followDrone) {
       prevFollowRef.current = null;
@@ -84,14 +115,68 @@ export function CameraRig({
     prevFollowRef.current = target.clone();
   }, [mode, followDrone]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
+    const dt = Math.min(delta, 0.1);
     const controls = controlsRef.current;
+
+    const reportYaw = (refTarget: THREE.Vector3) => {
+      if (!onYawChange) return;
+      const dx = camera.position.x - refTarget.x;
+      const dz = camera.position.z - refTarget.z;
+      const rawDeg = Math.atan2(dx, dz) * RAD_TO_DEG;
+      const normalized = ((rawDeg % 360) + 360) % 360;
+      if (Math.abs(normalized - lastReportedYawRef.current) > 0.2) {
+        lastReportedYawRef.current = normalized;
+        onYawChange(normalized);
+      }
+    };
+
+    if (mode === 'attract') {
+      const smoothAlpha = 1 - Math.exp(-4.5 * dt);
+      cursorSmoothRef.current.x +=
+        (cursorTargetRef.current.x - cursorSmoothRef.current.x) * smoothAlpha;
+      cursorSmoothRef.current.y +=
+        (cursorTargetRef.current.y - cursorSmoothRef.current.y) * smoothAlpha;
+
+      const targetPreviewAngle = previewIndex * 0.65;
+      attractPreviewAngleRef.current +=
+        (targetPreviewAngle - attractPreviewAngleRef.current) * smoothAlpha;
+
+      const angle =
+        clock.getElapsedTime() * 0.11 +
+        attractPreviewAngleRef.current +
+        cursorSmoothRef.current.x * 0.24;
+      const radius = 3.15;
+      const camY = 1.25 - cursorSmoothRef.current.y * 0.22;
+
+      const desiredX = Math.sin(angle) * radius;
+      const desiredZ = Math.cos(angle) * radius;
+
+      camera.position.lerp(
+        desiredPosRef.current.set(desiredX, camY, desiredZ),
+        1 - Math.exp(-4 * dt),
+      );
+
+      // Offset camera target slightly to the camera-left so the drone sits cleanly right of the menu
+      attractRightVec.current.set(Math.cos(angle), 0, -Math.sin(angle));
+      attractTargetVec.current
+        .set(0, 0.26, 0)
+        .addScaledVector(attractRightVec.current, -0.45);
+      camera.lookAt(attractTargetVec.current);
+
+      if (controls) {
+        controls.target.copy(attractTargetVec.current);
+      }
+      reportYaw(attractTargetVec.current);
+      return;
+    }
+
     if (!controls) {
       return;
     }
 
     if (isLerpingRef.current) {
-      const alpha = 1 - Math.exp(-7 * Math.min(delta, 0.1));
+      const alpha = 1 - Math.exp(-7 * dt);
       camera.position.lerp(desiredPosRef.current, alpha);
       controls.target.lerp(desiredTargetRef.current, alpha);
       controls.update();
@@ -107,6 +192,7 @@ export function CameraRig({
           prevFollowRef.current = latestFollowRef.current.clone();
         }
       }
+      reportYaw(controls.target);
       return;
     }
 
@@ -125,12 +211,15 @@ export function CameraRig({
         }
       }
     }
+
+    reportYaw(controls.target);
   });
 
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={mode !== 'attract'}
       enableDamping
       dampingFactor={0.08}
       minDistance={0.75}

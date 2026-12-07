@@ -1,6 +1,7 @@
 import { Check, Clock, Pin } from 'lucide-react';
 import { getSubsystemMeta } from '../domain/subsystems';
 import type { ClueDefinition } from '../domain/types';
+import { playPinSnap, playSwitchClick } from '../lib/soundFx';
 
 interface ClueStripProps {
   clues: readonly ClueDefinition[];
@@ -23,15 +24,15 @@ export function ClueStrip({
 
   return (
     <section
-      aria-label="Field evidence slips in this panel"
-      className="rounded-[2px] border border-[#C9B99B] bg-[#EFE5CE] p-3 text-[#2B2118]"
+      aria-label="Evidence clues in this panel"
+      className="border border-[#242930] bg-[#0D0F12]/90 p-3 text-[#F2F0EA]"
     >
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#D8CBB0] pb-1.5">
-        <span className="font-stamp text-[11px] tracking-wider text-[#2B2118] uppercase">
-          Evidence Slips · Pin Key Clues
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#242930] pb-1.5">
+        <span className="font-mono text-[11px] font-semibold tracking-wider text-[#F2F0EA] uppercase">
+          EVIDENCE LOG · PIN CLUES
         </span>
-        <span className="font-mono text-[10px] text-[#6B5B4A]">
-          Pin objective anomalies · Ignore normal noise
+        <span className="font-mono text-[10px] text-[#7A838E]">
+          Pin objective anomalies · Ignore benign noise
         </span>
       </div>
 
@@ -42,54 +43,61 @@ export function ClueStrip({
           return (
             <div
               key={clue.id}
-              className={`flex flex-col justify-between gap-2 rounded-[2px] border p-2.5 transition-colors sm:flex-row sm:items-center ${
+              className={`flex flex-col justify-between gap-2 border p-2.5 transition-colors sm:flex-row sm:items-center ${
                 pinned
-                  ? 'border-[#5E7F5A] bg-[#5E7F5A]/10'
-                  : 'border-[#C9B99B] bg-[#F2E9D5]'
+                  ? 'border-[#3FB950]/70 bg-[#3FB950]/10'
+                  : 'border-[#242930] bg-[#0A0B0D]/80'
               }`}
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#6B5B4A]">
+                  <span className="border border-[#242930] bg-[#14171C] px-1.5 py-0.5 font-mono text-[10px] text-[#7A838E]">
                     {subsystem.shortName}
                   </span>
                   {clue.timestamp !== undefined && onJumpToTime && (
                     <button
                       type="button"
-                      onClick={() => onJumpToTime(clue.timestamp!)}
-                      className="inline-flex items-center gap-1 rounded-[2px] border border-[#4C6E8A]/45 bg-[#4C6E8A]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[#2B2118] hover:bg-[#4C6E8A]/20"
+                      onClick={() => {
+                        playSwitchClick();
+                        onJumpToTime(clue.timestamp!);
+                      }}
+                      className="inline-flex items-center gap-1 border border-[#5B8FB9]/45 bg-[#5B8FB9]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-[#F2F0EA] hover:border-[#5B8FB9]"
                     >
-                      <Clock className="h-2.5 w-2.5 text-[#4C6E8A]" />
+                      <Clock className="h-2.5 w-2.5 text-[#5B8FB9]" />
                       {clue.timestamp.toFixed(1)}s
                     </button>
                   )}
-                  <span className="font-sans text-xs font-semibold text-[#2B2118]">
+                  <span className="font-sans text-xs font-semibold text-[#F2F0EA]">
                     {clue.label}
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-[#4A3C2E]">{clue.summary}</p>
+                <p className="text-xs leading-relaxed text-[#7A838E]">{clue.summary}</p>
               </div>
 
               {pinned ? (
                 <button
                   type="button"
-                  onClick={() => onTogglePin(clue.id)}
+                  onClick={() => {
+                    playSwitchClick();
+                    onTogglePin(clue.id);
+                  }}
                   aria-pressed={true}
-                  title="Click to unpin evidence from Evidence Bag"
-                  className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[2px] border-2 border-[#5E7F5A] bg-[#E8DCC2] px-2.5 py-1 font-stamp text-[11px] font-semibold tracking-wider text-[#5E7F5A] hover:bg-[#5E7F5A]/15"
+                  title="Click to remove clue from Evidence Bag"
+                  className="inline-flex shrink-0 items-center justify-center gap-1 border border-[#3FB950] bg-[#3FB950]/15 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#3FB950] hover:bg-[#3FB950]/25"
                 >
                   <Check className="h-3 w-3" />
-                  PINNED ✓
+                  PINNED
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={(e) => {
+                    playPinSnap();
                     onPinTrigger?.(clue, e.currentTarget.getBoundingClientRect());
                     onTogglePin(clue.id);
                   }}
                   aria-pressed={false}
-                  className="brass-tag shrink-0 justify-center rounded-[2px] font-sans hover:brightness-105 active:translate-y-px"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 border border-[#FF4D1A]/75 bg-[#FF4D1A]/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#FF4D1A] transition-colors hover:bg-[#FF4D1A] hover:text-[#0A0B0D]"
                 >
                   <Pin className="h-3 w-3" />
                   Pin Evidence

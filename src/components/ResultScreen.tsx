@@ -27,6 +27,7 @@ import {
 } from '../domain/scoring';
 import { getCauseMeta, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
 import type { CaseData, ClueDefinition, ComponentId, VerdictResult } from '../domain/types';
+import { playSwitchClick } from '../lib/soundFx';
 import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { SceneContainer } from './scene/SceneContainer';
@@ -49,7 +50,7 @@ function ClueAuditCard({
   strikethroughTitle = false,
 }: {
   clue: ClueDefinition;
-  tone: 'forest' | 'orange' | 'red';
+  tone: 'green' | 'orange' | 'red';
   badgeText: string;
   strikethroughTitle?: boolean;
 }) {
@@ -57,64 +58,64 @@ function ClueAuditCard({
   const panel = getPanelMeta(clue.panel);
 
   const toneClasses =
-    tone === 'forest'
-      ? 'border-[#5E7F5A]/70 bg-[#F2E9D5]'
+    tone === 'green'
+      ? 'border-[#3FB950]/45 bg-[#0A0B0D]/90'
       : tone === 'orange'
-        ? 'border-[#E4572E]/70 bg-[#F2E9D5]'
-        : 'border-[#B3261E]/75 bg-[#F2E9D5]';
+        ? 'border-[#FF4D1A]/50 bg-[#0A0B0D]/90'
+        : 'border-[#EF4444]/55 bg-[#0A0B0D]/90';
 
   const badgeClasses =
-    tone === 'forest'
-      ? 'border-[#5E7F5A] bg-[#5E7F5A]/15 text-[#3B5937]'
+    tone === 'green'
+      ? 'border-[#3FB950]/60 bg-[#3FB950]/12 text-[#3FB950]'
       : tone === 'orange'
-        ? 'border-[#E4572E] bg-[#E4572E]/12 text-[#B63C19]'
-        : 'border-[#B3261E] bg-[#B3261E]/12 text-[#B3261E]';
+        ? 'border-[#FF4D1A]/60 bg-[#FF4D1A]/12 text-[#FF4D1A]'
+        : 'border-[#EF4444]/60 bg-[#EF4444]/12 text-[#EF4444]';
 
   return (
-    <li className={`rounded-[2px] border p-3.5 ${toneClasses}`}>
+    <li className={`border p-3.5 ${toneClasses}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          {tone === 'forest' ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5E7F5A]" />
+          {tone === 'green' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#3FB950]" />
           ) : tone === 'orange' ? (
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[#E4572E]" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#FF4D1A]" />
           ) : (
-            <XCircle className="h-4 w-4 shrink-0 text-[#B3261E]" />
+            <XCircle className="h-4 w-4 shrink-0 text-[#EF4444]" />
           )}
           <span
             className={`text-sm font-semibold ${
               strikethroughTitle
-                ? 'text-[#6B5B4A] line-through decoration-[#B3261E] decoration-2'
-                : 'text-[#2B2118]'
+                ? 'text-[#7A838E] line-through decoration-[#EF4444] decoration-2'
+                : 'text-[#F2F0EA]'
             }`}
           >
             {clue.label}
           </span>
         </div>
         <span
-          className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${badgeClasses}`}
+          className={`border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${badgeClasses}`}
         >
           {badgeText}
         </span>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[#6B5B4A]">
-        <span className="rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2] px-1.5 py-0.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[#7A838E]">
+        <span className="border border-[#242930] bg-[#14171C] px-1.5 py-0.5">
           {subsystem.name}
         </span>
-        <span className="rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2] px-1.5 py-0.5">
+        <span className="border border-[#242930] bg-[#14171C] px-1.5 py-0.5">
           {panel.shortLabel}
         </span>
         {clue.timestamp !== undefined && (
-          <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#4C6E8A]/45 bg-[#4C6E8A]/10 px-1.5 py-0.5 font-semibold tabular-nums text-[#2B2118]">
-            <Clock className="h-3 w-3 text-[#4C6E8A]" />
+          <span className="inline-flex items-center gap-1 border border-[#5B8FB9]/45 bg-[#5B8FB9]/10 px-1.5 py-0.5 font-semibold tabular-nums text-[#5B8FB9]">
+            <Clock className="h-3 w-3" />
             {clue.timestamp.toFixed(1)}s
           </span>
         )}
       </div>
 
-      <p className="mt-2 text-xs text-[#6B5B4A]">{clue.summary}</p>
-      <p className="mt-2 border-t border-[#D8CBB0] pt-2 text-xs leading-relaxed text-[#2B2118]">
+      <p className="mt-2 text-xs text-[#7A838E]">{clue.summary}</p>
+      <p className="mt-2 border-t border-[#242930] pt-2 text-xs leading-relaxed text-[#F2F0EA]/90">
         {clue.explanation}
       </p>
     </li>
@@ -168,12 +169,12 @@ export function ResultScreen({
   const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
   const isAtEnd = currentTimeSec >= maxDurationSec - 0.02;
 
-  const stampStyles =
+  const rankStyles =
     result.rank === 'S' || result.rank === 'A' || result.rank === 'B'
-      ? 'border-[#5E7F5A] bg-[#5E7F5A]/10 text-[#3B5937]'
+      ? 'border-[#3FB950] bg-[#3FB950]/10 text-[#3FB950]'
       : result.rank === 'C'
-        ? 'border-[#E4572E] bg-[#E4572E]/10 text-[#B63C19]'
-        : 'border-[#B3261E] bg-[#B3261E]/10 text-[#B3261E]';
+        ? 'border-[#E2B753] bg-[#E2B753]/10 text-[#E2B753]'
+        : 'border-[#EF4444] bg-[#EF4444]/10 text-[#EF4444]';
 
   const causePct = MAX_CAUSE_POINTS > 0 ? (result.points.cause / MAX_CAUSE_POINTS) * 100 : 0;
   const recallPct = MAX_RECALL_POINTS > 0 ? (result.points.recall / MAX_RECALL_POINTS) * 100 : 0;
@@ -183,27 +184,26 @@ export function ResultScreen({
   const flaggedNoise = [...result.flaggedRedHerrings, ...result.extraBenignClues];
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      {/* Main Formal Paper Report Container */}
-      <article className="paper-surface space-y-7 rounded-[2px] border border-[#C9B99B] p-6 shadow-2xl sm:p-8">
-        {/* Report Header + Large Rotated Rubber Stamp */}
-        <header className="flex flex-col justify-between gap-6 border-b-2 border-[#2B2118]/20 pb-6 md:flex-row md:items-center">
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 text-[#F2F0EA] sm:px-6">
+      <article className="space-y-6 border border-[#242930] bg-[#0D0F12] p-6 shadow-2xl sm:p-8">
+        {/* Report Header + Rank Module */}
+        <header className="flex flex-col justify-between gap-6 border-b border-[#242930] pb-6 md:flex-row md:items-center">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-[2px] border border-[#2B2118]/30 bg-[#D9A441] px-2 py-0.5 font-stamp text-xs font-bold text-[#2B2118]">
+              <span className="border border-[#FF4D1A]/60 bg-[#FF4D1A]/15 px-2 py-0.5 font-mono text-xs font-bold text-[#FF4D1A]">
                 {caseData.code}
               </span>
-              <span className="font-stamp text-xs font-bold tracking-wider text-[#6B5B4A] uppercase">
-                OFFICIAL INVESTIGATION REPORT
+              <span className="font-mono text-[11px] font-semibold tracking-widest text-[#7A838E] uppercase">
+                FINAL FORENSIC INVESTIGATION REPORT
               </span>
               <span
-                className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                className={`border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
                   solved
-                    ? 'border-[#5E7F5A] bg-[#5E7F5A]/15 text-[#3B5937]'
-                    : 'border-[#B3261E] bg-[#B3261E]/12 text-[#B3261E]'
+                    ? 'border-[#3FB950]/60 bg-[#3FB950]/12 text-[#3FB950]'
+                    : 'border-[#EF4444]/60 bg-[#EF4444]/12 text-[#EF4444]'
                 }`}
               >
-                {solved ? 'CASE CLOSED' : 'FURTHER REVIEW'}
+                {solved ? 'CASE CLOSED' : 'REVIEW REQUIRED'}
               </span>
               {isProceduralCaseId(caseData.id) && (
                 <>
@@ -211,88 +211,87 @@ export function ResultScreen({
                   <CopyCaseLinkButton
                     seed={caseData.seed}
                     difficulty={caseData.difficulty}
-                    label="Copy Case Link"
+                    label="COPY LINK"
                     compact
                   />
                 </>
               )}
             </div>
 
-            <h1 className="font-stamp text-2xl tracking-wide text-[#2B2118] sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-3xl">
               {caseData.title}
             </h1>
-            <p className="font-mono text-xs text-[#6B5B4A]">{caseData.location}</p>
+            <p className="font-mono text-xs text-[#7A838E]">{caseData.location}</p>
           </div>
 
-          {/* Large Rotated Double-Bordered Score Stamp */}
           <div
-            className={`shrink-0 -rotate-[6deg] rounded-[2px] border-4 border-double px-5 py-3 text-center shadow-sm ${stampStyles}`}
+            className={`shrink-0 border-2 px-5 py-3 text-center ${rankStyles}`}
           >
-            <div className="font-stamp text-2xl font-bold leading-none tracking-wider uppercase">
+            <div className="font-display text-2xl font-bold leading-none tracking-wider uppercase">
               RANK {result.rank}
             </div>
-            <div className="mt-1 font-mono text-[11px] font-bold tracking-wider uppercase">
+            <div className="mt-1 font-mono text-[10px] font-semibold tracking-widest uppercase">
               {result.rankLabel}
             </div>
-            <div className="mt-1.5 border-t border-current/30 pt-1 font-mono text-lg font-bold tabular-nums">
+            <div className="mt-1.5 border-t border-current/25 pt-1 font-mono text-lg font-bold tabular-nums">
               {result.points.total} / 100
             </div>
           </div>
         </header>
 
-        {/* Verdict vs Official Root Cause & Timestamps */}
-        <dl className="grid divide-y divide-[#C9B99B] border border-[#C9B99B] bg-[#F2E9D5] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-          <div className="p-3.5">
-            <dt className="font-mono text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-              Your Verdict
+        {/* Verdict vs Official Root Cause */}
+        <dl className="grid grid-cols-1 gap-px border border-[#242930] bg-[#242930] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="bg-[#0A0B0D] p-3.5">
+            <dt className="font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
+              YOUR VERDICT
             </dt>
             <dd
               className={`mt-1 text-sm font-semibold ${
-                result.causeCorrect ? 'text-[#3B5937]' : 'text-[#B3261E]'
+                result.causeCorrect ? 'text-[#3FB950]' : 'text-[#EF4444]'
               }`}
             >
               {selectedCauseMeta.label} {result.causeCorrect ? '(Match)' : '(Mismatch)'}
             </dd>
           </div>
-          <div className="p-3.5">
-            <dt className="font-mono text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-              Official Root Cause
+          <div className="bg-[#0A0B0D] p-3.5">
+            <dt className="font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
+              OFFICIAL ROOT CAUSE
             </dt>
-            <dd className="mt-1 text-sm font-semibold text-[#2B2118]">{trueCauseMeta.label}</dd>
+            <dd className="mt-1 text-sm font-semibold text-[#F2F0EA]">{trueCauseMeta.label}</dd>
           </div>
-          <div className="p-3.5">
-            <dt className="font-mono text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-              Fault Onset
+          <div className="bg-[#0A0B0D] p-3.5">
+            <dt className="font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
+              FAULT ONSET
             </dt>
-            <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#B47B1B]">
+            <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#E2B753]">
               t = {caseData.faultOnsetSec.toFixed(1)}s
             </dd>
           </div>
-          <div className="p-3.5">
-            <dt className="font-mono text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-              Crash Impact
+          <div className="bg-[#0A0B0D] p-3.5">
+            <dt className="font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
+              CRASH IMPACT
             </dt>
-            <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#B3261E]">
+            <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#EF4444]">
               t = {caseData.impactSec.toFixed(1)}s
             </dd>
           </div>
         </dl>
 
-        {/* Three Clean Score Bars on #F2E9D5 */}
+        {/* Three Clean Score Bars */}
         <section
           aria-label="Investigation Scoring Breakdown"
-          className="grid gap-3 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-4 sm:grid-cols-3"
+          className="grid gap-4 border border-[#242930] bg-[#0A0B0D] p-4 sm:grid-cols-3"
         >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#2B2118]">Root Cause</span>
-              <span className="font-mono font-bold tabular-nums text-[#2B2118]">
+              <span className="font-mono text-[#7A838E]">ROOT CAUSE</span>
+              <span className="font-mono font-bold tabular-nums text-[#E2B753]">
                 {result.points.cause} / {MAX_CAUSE_POINTS}
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2]">
+            <div className="h-2 w-full overflow-hidden border border-[#242930] bg-[#0D0F12]">
               <div
-                className="h-full bg-[#2B2118] transition-all"
+                className="h-full bg-[#E2B753] transition-all"
                 style={{ width: `${causePct}%` }}
               />
             </div>
@@ -300,14 +299,14 @@ export function ResultScreen({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#2B2118]">Evidence Recall</span>
-              <span className="font-mono font-bold tabular-nums text-[#3B5937]">
+              <span className="font-mono text-[#7A838E]">EVIDENCE RECALL</span>
+              <span className="font-mono font-bold tabular-nums text-[#3FB950]">
                 {result.points.recall} / {MAX_RECALL_POINTS}
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2]">
+            <div className="h-2 w-full overflow-hidden border border-[#242930] bg-[#0D0F12]">
               <div
-                className="h-full bg-[#5E7F5A] transition-all"
+                className="h-full bg-[#3FB950] transition-all"
                 style={{ width: `${recallPct}%` }}
               />
             </div>
@@ -315,38 +314,41 @@ export function ResultScreen({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#2B2118]">Noise Discipline</span>
-              <span className="font-mono font-bold tabular-nums text-[#B47B1B]">
+              <span className="font-mono text-[#7A838E]">NOISE DISCIPLINE</span>
+              <span className="font-mono font-bold tabular-nums text-[#5B8FB9]">
                 {result.points.precision} / {MAX_PRECISION_POINTS}
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2]">
+            <div className="h-2 w-full overflow-hidden border border-[#242930] bg-[#0D0F12]">
               <div
-                className="h-full bg-[#D9A441] transition-all"
+                className="h-full bg-[#5B8FB9] transition-all"
                 style={{ width: `${precisionPct}%` }}
               />
             </div>
           </div>
         </section>
 
-        {/* Unlocked 3D Flight Reconstruction inside Dark Leather/Brass Frame */}
-        <section className="space-y-3 rounded-[2px] border-2 border-[#B5842A] bg-[#211A13] p-4 text-[#E8DCC2] shadow-lg sm:p-5">
+        {/* Embedded Unlocked 3D Flight Reconstruction */}
+        <section className="space-y-3 border border-[#242930] bg-[#0A0B0D] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-stamp text-xs tracking-wider text-[#D9A441] uppercase">
-                Post-Verdict 3D Flight Reconstruction
+              <h2 className="font-mono text-xs font-semibold tracking-wider text-[#E2B753] uppercase">
+                UNLOCKED 3D FLIGHT RECONSTRUCTION
               </h2>
-              <p className="mt-0.5 text-xs text-[#C9B99B]">
-                True IMU vs reported GPS tracks with unlocked onset, anomaly peak, and impact markers.
+              <p className="mt-0.5 text-xs text-[#7A838E]">
+                True IMU vs reported GPS paths with onset, anomaly peak, and impact markers.
               </p>
             </div>
             <button
               type="button"
-              onClick={onInspectFaultMoment}
-              className="inline-flex shrink-0 items-center gap-2 rounded-[2px] border border-[#D9A441]/70 bg-[#2A2118] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#E8DCC2] transition-colors hover:border-[#D9A441] hover:text-[#D9A441]"
+              onClick={() => {
+                playSwitchClick();
+                onInspectFaultMoment();
+              }}
+              className="inline-flex shrink-0 items-center gap-2 border border-[#242930] bg-[#14171C] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#F2F0EA] transition-colors hover:border-[#FF4D1A] hover:text-[#FF4D1A]"
             >
-              <Search className="h-3.5 w-3.5 text-[#D9A441]" />
-              Inspect Fault Moment in Full Workspace
+              <Search className="h-3.5 w-3.5 text-[#FF4D1A]" />
+              INSPECT FAULT IN WORKSPACE
             </button>
           </div>
 
@@ -368,24 +370,29 @@ export function ResultScreen({
             onJumpToTime={seek}
           />
 
-          {/* Film-Strip Replay Control Bar */}
-          <div className="film-strip-bar space-y-3 rounded-[2px] border border-[#C9B99B]/35 p-3.5">
+          <div className="film-strip-bar space-y-3 border border-[#242930] p-3.5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={togglePlay}
+                  onClick={() => {
+                    playSwitchClick();
+                    togglePlay();
+                  }}
                   aria-label={isPlaying ? 'Pause flight replay' : isAtEnd ? 'Replay flight' : 'Play flight replay'}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[#D9A441] bg-[#D9A441]/20 px-2.5 font-mono text-xs font-semibold text-[#D9A441] hover:bg-[#D9A441]/30"
+                  className="inline-flex h-8 items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A]/15 px-2.5 font-mono text-xs font-semibold text-[#FF4D1A] hover:bg-[#FF4D1A]/25"
                 >
                   {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   <span>{isPlaying ? 'PAUSE' : isAtEnd ? 'REPLAY' : 'PLAY'}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={reset}
+                  onClick={() => {
+                    playSwitchClick();
+                    reset();
+                  }}
                   aria-label="Reset replay to 0.0s"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612] text-[#C9B99B] hover:border-[#D9A441] hover:text-[#E8DCC2]"
+                  className="inline-flex h-8 w-8 items-center justify-center border border-[#242930] bg-[#0D0F12] text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -405,14 +412,14 @@ export function ResultScreen({
                   onChange={(e) => seek(Number(e.target.value))}
                   className="w-full"
                 />
-                <div className="relative h-1 w-full bg-[#2A2118]">
+                <div className="relative h-1 w-full bg-[#1C2128]">
                   <div
-                    className="absolute top-0 h-1 w-1.5 -translate-x-1/2 bg-[#D9A441]"
+                    className="absolute top-0 h-1 w-1.5 -translate-x-1/2 bg-[#E2B753]"
                     style={{ left: `${onsetPct}%` }}
                     title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
                   />
                   <div
-                    className="absolute top-0 right-0 h-1 w-1.5 bg-[#B3261E]"
+                    className="absolute top-0 right-0 h-1 w-1.5 bg-[#EF4444]"
                     title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
                   />
                 </div>
@@ -423,12 +430,15 @@ export function ResultScreen({
                   <button
                     key={s}
                     type="button"
-                    onClick={() => setSpeed(s)}
+                    onClick={() => {
+                      playSwitchClick();
+                      setSpeed(s);
+                    }}
                     aria-pressed={speed === s}
-                    className={`rounded-[2px] border px-2 py-1 font-mono text-[11px] tabular-nums ${
+                    className={`border px-2 py-1 font-mono text-[11px] tabular-nums ${
                       speed === s
-                        ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
-                        : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
+                        ? 'border-[#FF4D1A] bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                        : 'border-[#242930] bg-[#0D0F12] text-[#7A838E] hover:text-[#F2F0EA]'
                     }`}
                   >
                     {s}x
@@ -437,17 +447,17 @@ export function ResultScreen({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C9B99B]/20 pt-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#242930] pt-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
-                <span className="font-semibold text-[#D9A441]">
+                <span className="font-semibold text-[#E2B753]">
                   t = {currentTimeSec.toFixed(1)}s / {maxDurationSec.toFixed(1)}s
                 </span>
-                <span className="text-[#E8DCC2]">
+                <span className="text-[#F2F0EA]">
                   Baro Alt: {liveFrame.baroAltM.toFixed(1)} m
                 </span>
                 <span
                   className={
-                    liveFrame.gpsImuResidualM > 2.5 ? 'text-[#E4572E]' : 'text-[#C9B99B]'
+                    liveFrame.gpsImuResidualM > 2.5 ? 'text-[#FF4D1A]' : 'text-[#7A838E]'
                   }
                 >
                   GPS–IMU Residual: {liveFrame.gpsImuResidualM.toFixed(2)} m
@@ -459,11 +469,14 @@ export function ResultScreen({
                   <button
                     key={marker.id}
                     type="button"
-                    onClick={() => seek(marker.t)}
-                    className={`rounded-[2px] border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${
+                    onClick={() => {
+                      playSwitchClick();
+                      seek(marker.t);
+                    }}
+                    className={`border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${
                       marker.tone === 'red'
-                        ? 'border-[#B3261E] bg-[#B3261E]/20 text-[#F2A6A2] hover:bg-[#B3261E]/35'
-                        : 'border-[#D9A441]/70 bg-[#D9A441]/15 text-[#D9A441] hover:bg-[#D9A441]/30'
+                        ? 'border-[#EF4444]/60 bg-[#EF4444]/12 text-[#EF4444] hover:bg-[#EF4444]/25'
+                        : 'border-[#E2B753]/60 bg-[#E2B753]/12 text-[#E2B753] hover:bg-[#E2B753]/25'
                     }`}
                   >
                     Jump to {marker.kind === 'onset' ? 'Onset' : marker.kind === 'peak' ? 'Peak' : 'Impact'} (
@@ -479,18 +492,17 @@ export function ResultScreen({
         <section aria-labelledby="forensic-audit-heading" className="space-y-4">
           <h2
             id="forensic-audit-heading"
-            className="border-b border-[#C9B99B] pb-2 font-stamp text-sm tracking-wider text-[#2B2118] uppercase"
+            className="border-b border-[#242930] pb-2 font-mono text-xs font-bold tracking-widest text-[#7A838E] uppercase"
           >
-            Clue-by-Clue Forensic Audit
+            CLUE-BY-CLUE FORENSIC AUDIT
           </h2>
 
-          {/* 1. Confirmed Primary Evidence */}
           <div className="space-y-2.5">
-            <h3 className="font-mono text-xs font-bold tracking-wider text-[#3B5937] uppercase">
-              Confirmed Primary Evidence ({result.matchedPrimaryClues.length})
+            <h3 className="font-mono text-xs font-bold tracking-wider text-[#3FB950] uppercase">
+              CONFIRMED PRIMARY EVIDENCE ({result.matchedPrimaryClues.length})
             </h3>
             {result.matchedPrimaryClues.length === 0 ? (
-              <p className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-3 text-xs text-[#6B5B4A]">
+              <p className="border border-[#242930] bg-[#0A0B0D] p-3 text-xs text-[#7A838E]">
                 No primary evidence clues were pinned in this submission.
               </p>
             ) : (
@@ -499,7 +511,7 @@ export function ResultScreen({
                   <ClueAuditCard
                     key={clue.id}
                     clue={clue}
-                    tone="forest"
+                    tone="green"
                     badgeText="CONFIRMED PRIMARY"
                   />
                 ))}
@@ -507,13 +519,12 @@ export function ResultScreen({
             )}
           </div>
 
-          {/* 2. Missed Primary Evidence */}
           <div className="space-y-2.5 pt-2">
-            <h3 className="font-mono text-xs font-bold tracking-wider text-[#B63C19] uppercase">
-              Missed Primary Evidence ({result.missedPrimaryClues.length})
+            <h3 className="font-mono text-xs font-bold tracking-wider text-[#FF4D1A] uppercase">
+              MISSED PRIMARY EVIDENCE ({result.missedPrimaryClues.length})
             </h3>
             {result.missedPrimaryClues.length === 0 ? (
-              <p className="rounded-[2px] border border-[#5E7F5A] bg-[#F2E9D5] p-3 text-xs font-medium text-[#3B5937]">
+              <p className="border border-[#3FB950]/60 bg-[#3FB950]/10 p-3 text-xs font-medium text-[#3FB950]">
                 Complete recall — you captured every primary anomaly in this flight log.
               </p>
             ) : (
@@ -530,11 +541,10 @@ export function ResultScreen({
             )}
           </div>
 
-          {/* 3. Noise / Red Herrings Flagged */}
           {flaggedNoise.length > 0 && (
             <div className="space-y-2.5 pt-2">
-              <h3 className="font-mono text-xs font-bold tracking-wider text-[#B3261E] uppercase">
-                Noise / Red Herrings Flagged ({flaggedNoise.length})
+              <h3 className="font-mono text-xs font-bold tracking-wider text-[#EF4444] uppercase">
+                NOISE / RED HERRINGS FLAGGED ({flaggedNoise.length})
               </h3>
               <ul className="space-y-2.5">
                 {result.flaggedRedHerrings.map((clue) => (
@@ -560,25 +570,25 @@ export function ResultScreen({
           )}
         </section>
 
-        {/* Engineering Safety Bulletin: "How to prevent this" */}
+        {/* Engineering Countermeasures */}
         <section
           aria-labelledby="mitigations-heading"
-          className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-5"
+          className="border border-[#242930] bg-[#0A0B0D] p-5"
         >
           <h2
             id="mitigations-heading"
-            className="flex items-center gap-2 font-stamp text-sm tracking-wider text-[#2B2118] uppercase"
+            className="flex items-center gap-2 font-display text-sm font-bold tracking-wider text-[#F2F0EA] uppercase"
           >
-            <ShieldCheck className="h-4 w-4 text-[#5E7F5A]" />
+            <ShieldCheck className="h-4 w-4 text-[#3FB950]" />
             How to prevent this
           </h2>
-          <ol className="mt-3 divide-y divide-[#D8CBB0] border-t border-[#D8CBB0]">
+          <ol className="mt-3 divide-y divide-[#242930] border-t border-[#242930]">
             {caseData.mitigations.map((step, index) => (
               <li
                 key={step}
-                className="flex items-start gap-3 py-3 text-sm leading-relaxed text-[#2B2118]"
+                className="flex items-start gap-3 py-3 text-sm leading-relaxed text-[#F2F0EA]/90"
               >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border border-[#2B2118]/30 bg-[#E8DCC2] font-mono text-xs font-bold tabular-nums text-[#2B2118]">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-[#242930] bg-[#14171C] font-mono text-xs font-bold tabular-nums text-[#E2B753]">
                   {index + 1}
                 </span>
                 <span>{step}</span>
@@ -588,14 +598,17 @@ export function ResultScreen({
         </section>
 
         {/* Footer Actions */}
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C9B99B] pt-5">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#242930] pt-5">
           <button
             type="button"
-            onClick={onBackToDesk}
-            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-4 py-2 font-mono text-xs font-semibold text-[#4A3C2E] hover:border-[#2B2118] hover:text-[#2B2118]"
+            onClick={() => {
+              playSwitchClick();
+              onBackToDesk();
+            }}
+            className="inline-flex items-center gap-1.5 border border-[#242930] bg-[#0A0B0D] px-4 py-2 font-mono text-xs font-semibold text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Desk
+            BACK TO DESK
           </button>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -603,37 +616,46 @@ export function ResultScreen({
               <CopyCaseLinkButton
                 seed={caseData.seed}
                 difficulty={caseData.difficulty}
-                label="Copy Case Link"
+                label="COPY CASE LINK"
               />
             )}
 
             <button
               type="button"
-              onClick={onRetryCase}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#2B2118] bg-[#E8DCC2] px-4 py-2 font-mono text-xs font-semibold text-[#2B2118] hover:bg-[#DFD1B4]"
+              onClick={() => {
+                playSwitchClick();
+                onRetryCase();
+              }}
+              className="inline-flex items-center gap-1.5 border border-[#242930] bg-[#14171C] px-4 py-2 font-mono text-xs font-semibold text-[#F2F0EA] hover:border-[#E2B753] hover:text-[#E2B753]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Retry Case
+              RETRY CASE
             </button>
 
             {isProceduralCaseId(caseData.id) && onNewRandomCase ? (
               <button
                 type="button"
-                onClick={onNewRandomCase}
-                className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#9E3516] bg-[#E4572E] px-4 py-2 font-mono text-xs font-bold text-[#F2E9D5] hover:bg-[#CF4820]"
+                onClick={() => {
+                  playSwitchClick();
+                  onNewRandomCase();
+                }}
+                className="inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-4 py-2 font-mono text-xs font-bold text-[#0A0B0D] hover:bg-[#ff6538]"
               >
                 <Dices className="h-3.5 w-3.5" />
-                New Random Case ({caseData.difficulty.toUpperCase()})
+                NEW RANDOM CASE ({caseData.difficulty.toUpperCase()})
               </button>
             ) : (
               nextCase &&
               onNextCase && (
                 <button
                   type="button"
-                  onClick={onNextCase}
-                  className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#9E3516] bg-[#E4572E] px-4 py-2 font-mono text-xs font-bold text-[#F2E9D5] hover:bg-[#CF4820]"
+                  onClick={() => {
+                    playSwitchClick();
+                    onNextCase();
+                  }}
+                  className="inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-4 py-2 font-mono text-xs font-bold text-[#0A0B0D] hover:bg-[#ff6538]"
                 >
-                  Next Case ({nextCase.code})
+                  NEXT CASE ({nextCase.code})
                   <ArrowRight className="h-4 w-4" />
                 </button>
               )
@@ -642,9 +664,8 @@ export function ResultScreen({
         </footer>
       </article>
 
-      {/* Permanent Report Desk Footer Stamp */}
       <div className="flex justify-center">
-        <span className="rounded-[2px] border border-[#C9B99B]/35 bg-[#231D17] px-3 py-1 font-mono text-[10px] tracking-widest text-[#C9B99B] uppercase">
+        <span className="border border-[#242930] bg-[#0D0F12] px-3 py-1 font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
           SYNTHETIC TELEMETRY · EDUCATIONAL SIMULATION
         </span>
       </div>

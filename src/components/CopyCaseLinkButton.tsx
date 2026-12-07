@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Link2 } from 'lucide-react';
 import type { Difficulty } from '../domain/types';
+import { playSwitchClick } from '../lib/soundFx';
 import { buildCaseShareUrl } from '../lib/urlSeed';
 
 export function SeedBadge({
@@ -11,7 +12,7 @@ export function SeedBadge({
   difficulty: Difficulty;
 }) {
   return (
-    <span className="inline-flex items-center rounded-[2px] border border-[#B5842A] bg-[#F3DFAD] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#2B2118]">
+    <span className="inline-flex items-center border border-[#E2B753]/45 bg-[#0D0F12]/90 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#E2B753]">
       SEED #{seed} · {difficulty.toUpperCase()}
     </span>
   );
@@ -41,6 +42,7 @@ export function CopyCaseLinkButton({
   }, [copied]);
 
   const handleCopy = async () => {
+    playSwitchClick();
     const shareUrl = buildCaseShareUrl(seed, difficulty);
     let ok = false;
     try {
@@ -79,22 +81,22 @@ export function CopyCaseLinkButton({
       onClick={() => {
         void handleCopy();
       }}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border transition-colors ${
-        compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
-      } font-mono font-semibold ${
+      className={`inline-flex shrink-0 items-center gap-1.5 border transition-colors ${
+        compact ? 'px-2 py-0.5 text-[10px]' : 'px-3 py-1.5 text-xs'
+      } font-mono font-medium ${
         copied
-          ? 'border-[#5E7F5A] bg-[#5E7F5A]/15 text-[#3B5937]'
-          : 'border-[#B5842A] bg-[#F2E9D5] text-[#2B2118] hover:border-[#2B2118] hover:bg-[#F3DFAD]'
+          ? 'border-[#3FB950]/70 bg-[#3FB950]/15 text-[#3FB950]'
+          : 'border-[#242930] bg-[#0D0F12]/90 text-[#F2F0EA] hover:border-[#E2B753] hover:text-[#E2B753]'
       }`}
     >
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5 text-[#5E7F5A]" />
-          <span>Copied</span>
+          <Check className="h-3 w-3 text-[#3FB950]" />
+          <span>COPIED</span>
         </>
       ) : (
         <>
-          <Link2 className="h-3.5 w-3.5 text-[#B5842A]" />
+          <Link2 className="h-3 w-3 text-[#7A838E]" />
           <span>{label}</span>
         </>
       )}

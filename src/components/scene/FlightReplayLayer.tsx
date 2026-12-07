@@ -87,9 +87,9 @@ export function FlightReplayLayer({
     [showVerdictMarkers, caseData, projection],
   );
 
-  // Palette: Brass (#D9A441) True IMU vs Slate-Blue (#4C6E8A) GPS (or Evidence-Orange #E4572E post-verdict)
-  const trueColor = '#D9A441';
-  const gpsLineColor = showVerdictMarkers ? '#E4572E' : '#4C6E8A';
+  // Hardware Palette: Amber-Brass (#E2B753) True IMU vs Steel Blue (#5B8FB9) / Hardware Orange (#FF4D1A) GPS
+  const trueColor = '#E2B753';
+  const gpsLineColor = showVerdictMarkers ? '#FF4D1A' : '#5B8FB9';
   const showDivergenceTether =
     showVerdictMarkers && showGpsTrack && interpFrame.gpsImuResidualM > 2.0;
 
@@ -139,7 +139,7 @@ export function FlightReplayLayer({
       {showDivergenceTether && (
         <Line
           points={[droneRenderPos, gpsScenePos]}
-          color="#E4572E"
+          color="#FF4D1A"
           lineWidth={1.75}
           dashed
           dashSize={0.18}
@@ -183,13 +183,14 @@ export function FlightReplayLayer({
         rotorsSpinning={!isImpacted}
         scale={1.25}
         showInspectionPulse={false}
+        isDamagedState={isImpacted}
         onSelectSubsystem={onSelectSubsystem}
         onHoverSubsystem={onHoverSubsystem}
       />
 
       {/* Post-Verdict Anomaly Markers (STRICTLY HIDDEN BEFORE VERDICT) */}
       {verdictMarkers.map((marker, idx) => {
-        const colorHex = marker.tone === 'red' ? '#B3261E' : '#E4572E';
+        const colorHex = marker.tone === 'red' ? '#EF4444' : '#FF4D1A';
         const tagPrefix =
           marker.kind === 'onset'
             ? 'ONSET'
@@ -243,10 +244,10 @@ export function FlightReplayLayer({
                 type="button"
                 onClick={() => onJumpToTime(marker.t)}
                 title={`${marker.label} @ ${marker.t.toFixed(1)}s`}
-                className={`cursor-pointer border px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap shadow-md transition-transform hover:scale-105 ${
+                className={`cursor-pointer border px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap backdrop-blur-xs transition-transform hover:scale-105 ${
                   marker.tone === 'red'
-                    ? 'border-[#B3261E] bg-[#1A1612]/95 text-[#F2E9D5]'
-                    : 'border-[#D9A441] bg-[#1A1612]/95 text-[#E8DCC2]'
+                    ? 'border-[#EF4444] bg-[#0D0F12]/90 text-[#F2F0EA]'
+                    : 'border-[#E2B753] bg-[#0D0F12]/90 text-[#F2F0EA]'
                 }`}
               >
                 {tagPrefix} · {marker.t.toFixed(1)}s

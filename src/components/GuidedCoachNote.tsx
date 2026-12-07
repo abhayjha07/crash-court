@@ -1,4 +1,5 @@
-import { StickyNote, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { playSwitchClick } from '../lib/soundFx';
 
 interface GuidedCoachNoteProps {
   inspectedCount: number;
@@ -21,28 +22,28 @@ function getCoachStep(
   if (pinnedCount >= 2) {
     return {
       step: 4,
-      title: 'STARTER GUIDE · 4/4',
-      body: 'You have solid proof in your Evidence Bag. Click the red FILE VERDICT stamp at the top-right (open Field Manual H anytime to compare all 4 causes).',
+      title: 'GUIDE 4/4',
+      body: 'Proof logged. Click FILE VERDICT at top-right (or press H for the 4-cause reference).',
     };
   }
   if (pinnedCount === 1) {
     return {
       step: 3,
-      title: 'STARTER GUIDE · 3/4',
-      body: 'First clue bagged! Check 1–2 more parts (try Flight Path 1 or Radio Log 3) to confirm your theory and pin any other matching proof.',
+      title: 'GUIDE 3/4',
+      body: '1st clue pinned. Check Flight Path [1] or Radio Log [3] to confirm and bag matching anomalies.',
     };
   }
   if (isDrawerOpen || inspectedCount > 0) {
     return {
       step: 2,
-      title: 'STARTER GUIDE · 2/4',
-      body: 'Read the question & normal baseline at the top of the paper sheet. Spot something abnormal? Scroll to the bottom of the sheet and click Pin Evidence.',
+      title: 'GUIDE 2/4',
+      body: 'Check the Normal vs Suspicious baseline above the graph. Scroll down and click Pin Evidence on anomalies.',
     };
   }
   return {
     step: 1,
-    title: 'STARTER GUIDE · 1/4',
-    body: 'Click any pulsing orange part on the wrecked drone—start with the GPS Module on top (or press 2).',
+    title: 'GUIDE 1/4',
+    body: 'Click any pulsing orange subsystem on the drone—start with GPS Module on top (or press 2).',
   };
 }
 
@@ -56,46 +57,40 @@ export function GuidedCoachNote({
 
   return (
     <aside
-      aria-label="Case 01 Guided Walkthrough Note"
+      aria-label="Case 01 Guided Walkthrough"
       aria-live="polite"
-      className="pointer-events-auto relative max-w-sm rounded-[2px] border border-[#B5842A] bg-[#F5E7BC] p-3.5 text-[#2B2118] shadow-xl"
+      className="pointer-events-auto hw-glass w-[min(320px,calc(100vw-24px))] border border-[#242930] border-l-2 border-l-[#FF4D1A] p-3 text-[#F2F0EA]"
     >
-      {/* Subtle Masking-Tape Accent Strip */}
-      <span
-        aria-hidden="true"
-        className="absolute -top-2 left-1/2 h-3.5 w-16 -translate-x-1/2 -rotate-1 rounded-[1px] border border-[#C9B99B]/80 bg-[#E8DCC2]/90 shadow-xs"
-      />
-
-      <div className="flex items-center justify-between gap-3 border-b border-[#D6BE82] pb-1.5">
-        <div className="flex items-center gap-1.5">
-          <StickyNote className="h-3.5 w-3.5 shrink-0 text-[#E4572E]" />
-          <span className="font-stamp text-[11px] font-bold tracking-wider text-[#2B2118] uppercase">
-            {current.title}
-          </span>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-bold tracking-widest text-[#FF4D1A] uppercase">
+          {current.title}
+        </span>
 
         <button
           type="button"
-          onClick={onDismiss}
-          className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9A860] bg-[#EFE5CE] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#6B5B4A] hover:border-[#2B2118] hover:text-[#2B2118]"
+          onClick={() => {
+            playSwitchClick();
+            onDismiss();
+          }}
+          className="inline-flex items-center gap-1 font-mono text-[10px] text-[#7A838E] hover:text-[#F2F0EA]"
         >
           <X className="h-2.5 w-2.5" />
-          Skip Guide
+          Skip
         </button>
       </div>
 
-      <p className="mt-2 font-sans text-xs leading-relaxed text-[#2B2118]">{current.body}</p>
+      <p className="mt-1.5 text-xs leading-snug text-[#F2F0EA]/90">{current.body}</p>
 
-      <div className="mt-2.5 flex items-center gap-1.5" aria-hidden="true">
+      <div className="mt-2 flex items-center gap-1" aria-hidden="true">
         {[1, 2, 3, 4].map((stepNum) => (
           <span
             key={stepNum}
-            className={`h-1 flex-1 rounded-[1px] ${
+            className={`h-0.5 flex-1 ${
               stepNum < current.step
-                ? 'bg-[#5E7F5A]'
+                ? 'bg-[#3FB950]'
                 : stepNum === current.step
-                  ? 'bg-[#E4572E]'
-                  : 'bg-[#D6BE82]'
+                  ? 'bg-[#FF4D1A]'
+                  : 'bg-[#242930]'
             }`}
           />
         ))}

@@ -1,25 +1,18 @@
 import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  BatteryCharging,
   BookOpen,
   Box,
   Briefcase,
-  Check,
-  Compass,
-  Cpu,
   Crosshair,
   Eye,
-  Fan,
   FileCheck2,
   FileText,
   FolderOpen,
-  HelpCircle,
   Layers,
   Navigation,
   Pause,
   Play,
-  Radio,
   RotateCcw,
   Route,
   Sun,
@@ -35,28 +28,54 @@ import type {
   ComponentId,
   EvidencePanelId,
 } from '../domain/types';
-import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
+import { playSwitchClick } from '../lib/soundFx';
+import { PLAYBACK_SPEEDS, type PlaybackSpeed } from '../lib/useFlightPlayback';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { EvidencePinboard } from './EvidencePinboard';
 import { GuidedCoachNote } from './GuidedCoachNote';
+import { SignalScopeCanvas } from './SignalScopeCanvas';
 import { VerdictModal } from './VerdictModal';
 import { FlightPathPanel } from './panels/FlightPathPanel';
 import { GpsImuPanel } from './panels/GpsImuPanel';
 import { MessageLogPanel } from './panels/MessageLogPanel';
 import { TimelinePanel } from './panels/TimelinePanel';
 import { VibrationPanel } from './panels/VibrationPanel';
-import {
-  SceneContainer,
-  type SceneQualityMode,
-  type SceneViewMode,
-} from './scene/SceneContainer';
+import type { SceneQualityMode } from './scene/SceneContainer';
 
 interface WorkspaceProps {
   caseData: CaseData;
   pinnedClueIds: ReadonlySet<string>;
   postVerdictReview: boolean;
-  initialTimeSec?: number;
   dismissedGuidedWalkthrough: boolean;
+  sceneMode: 'wreckage' | 'replay';
+  onSceneModeChange: (mode: 'wreckage' | 'replay') => void;
+  activePanel: EvidencePanelId;
+  onActivePanelChange: (panel: EvidencePanelId) => void;
+  isDrawerOpen: boolean;
+  onDrawerOpenChange: (open: boolean) => void;
+  selectedSubsystem: ComponentId | null;
+  hoveredSubsystem: ComponentId | null;
+  inspectedSubsystems: ReadonlySet<ComponentId>;
+  onSelectSubsystem: (id: ComponentId, defaultPanel?: EvidencePanelId) => void;
+  xrayMode: boolean;
+  onXrayModeChange: (val: boolean) => void;
+  qualityMode: SceneQualityMode;
+  onQualityModeChange: (val: SceneQualityMode) => void;
+  showGpsTrack: boolean;
+  onShowGpsTrackChange: (val: boolean) => void;
+  followDrone: boolean;
+  onFollowDroneChange: (val: boolean) => void;
+  force2DOnly: boolean;
+  onForce2DOnlyChange: (val: boolean) => void;
+  show2DActive: boolean;
+  onResetCamera: () => void;
+  currentTimeSec: number;
+  isPlaying: boolean;
+  speed: PlaybackSpeed;
+  onTogglePlay: () => void;
+  onSeek: (t: number) => void;
+  onResetPlayback: () => void;
+  onSpeedChange: (s: PlaybackSpeed) => void;
   onDismissGuidedWalkthrough: () => void;
   onOpenManual: (initialTab?: 'steps' | 'causes') => void;
   onTogglePin: (clueId: string) => void;
@@ -81,27 +100,40 @@ type FlyCssVars = CSSProperties & {
   '--fly-y': string;
 };
 
-function SubsystemIcon({ id }: { id: ComponentId }) {
-  switch (id) {
-    case 'propellers':
-      return <Fan className="h-3.5 w-3.5" />;
-    case 'gps_module':
-      return <Compass className="h-3.5 w-3.5" />;
-    case 'flight_controller':
-      return <Cpu className="h-3.5 w-3.5" />;
-    case 'telemetry_radio':
-      return <Radio className="h-3.5 w-3.5" />;
-    case 'battery':
-      return <BatteryCharging className="h-3.5 w-3.5" />;
-  }
-}
-
 export function Workspace({
   caseData,
   pinnedClueIds,
   postVerdictReview,
-  initialTimeSec = 0,
   dismissedGuidedWalkthrough,
+  sceneMode,
+  onSceneModeChange,
+  activePanel,
+  onActivePanelChange,
+  isDrawerOpen,
+  onDrawerOpenChange,
+  selectedSubsystem,
+  hoveredSubsystem,
+  inspectedSubsystems,
+  onSelectSubsystem,
+  xrayMode,
+  onXrayModeChange,
+  qualityMode,
+  onQualityModeChange,
+  showGpsTrack,
+  onShowGpsTrackChange,
+  followDrone,
+  onFollowDroneChange,
+  force2DOnly,
+  onForce2DOnlyChange,
+  show2DActive,
+  onResetCamera,
+  currentTimeSec,
+  isPlaying,
+  speed,
+  onTogglePlay,
+  onSeek,
+  onResetPlayback,
+  onSpeedChange,
   onDismissGuidedWalkthrough,
   onOpenManual,
   onTogglePin,
@@ -112,79 +144,16 @@ export function Workspace({
   onOpenBrief,
 }: WorkspaceProps) {
   const maxDurationSec = caseData.flightDurationSec;
-
-  const {
-    currentTimeSec,
-    setCurrentTimeSec,
-    isPlaying,
-    setIsPlaying,
-    speed,
-    setSpeed,
-    seek,
-    reset,
-    togglePlay,
-  } = useFlightPlayback({
-    durationSec: maxDurationSec,
-    initialTimeSec,
-    enableSpaceShortcut: true,
-  });
-
-  const [activePanel, setActivePanel] = useState<EvidencePanelId>('flight_path');
-  const [sceneMode, setSceneMode] = useState<SceneViewMode>(() =>
-    postVerdictReview ? 'replay' : 'wreckage',
-  );
-  const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId | null>(null);
-  const [hoveredSubsystem, setHoveredSubsystem] = useState<ComponentId | null>(null);
-  const [inspectedSubsystems, setInspectedSubsystems] = useState<ReadonlySet<ComponentId>>(
-    () => new Set<ComponentId>(),
-  );
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isBagOpen, setIsBagOpen] = useState(false);
-  const [showTrackerHelp, setShowTrackerHelp] = useState(false);
-
-  const [xrayMode, setXrayMode] = useState(false);
-  const [qualityMode, setQualityMode] = useState<SceneQualityMode>('high');
-  const [showGpsTrack, setShowGpsTrack] = useState(true);
-  const [followDrone, setFollowDrone] = useState(false);
-  const [force2DOnly, setForce2DOnly] = useState(false);
-  const [show2DActive, setShow2DActive] = useState(false);
-
-  const [focusSeq, setFocusSeq] = useState(0);
-  const [resetCameraSeq, setResetCameraSeq] = useState(0);
   const [isVerdictModalOpen, setIsVerdictModalOpen] = useState(false);
 
   const [flyingTag, setFlyingTag] = useState<FlyingTagState | null>(null);
   const [bagPulse, setBagPulse] = useState(false);
   const bagButtonRef = useRef<HTMLButtonElement | null>(null);
   const flySeqRef = useRef(0);
-
   const scrubberId = useId();
 
-  // Reset UI view state cleanly if switching cases or entering post-verdict review
-  useEffect(() => {
-    setActivePanel('flight_path');
-    setSceneMode(postVerdictReview ? 'replay' : 'wreckage');
-    setSelectedSubsystem(null);
-    setHoveredSubsystem(null);
-    setInspectedSubsystems(new Set<ComponentId>());
-    setIsDrawerOpen(false);
-    setIsBagOpen(false);
-    setIsPlaying(false);
-    setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, initialTimeSec)));
-    setFocusSeq(0);
-    setResetCameraSeq(0);
-    setIsVerdictModalOpen(false);
-    setFlyingTag(null);
-  }, [
-    caseData.id,
-    initialTimeSec,
-    maxDurationSec,
-    postVerdictReview,
-    setCurrentTimeSec,
-    setIsPlaying,
-  ]);
-
-  // Keyboard shortcuts 1–5 switch evidence panels & open paper drawer; B toggles bag
+  // Keyboard shortcuts 1–5 switch panels & open drawer; Esc closes overlays
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -207,19 +176,20 @@ export function Workspace({
         if (isBagOpen) {
           setIsBagOpen(false);
         } else if (isDrawerOpen) {
-          setIsDrawerOpen(false);
+          onDrawerOpenChange(false);
         }
         return;
       }
       const matched = EVIDENCE_PANELS.find((p) => p.shortcut === event.key);
       if (matched) {
-        setActivePanel(matched.id);
-        setIsDrawerOpen(true);
+        playSwitchClick();
+        onActivePanelChange(matched.id);
+        onDrawerOpenChange(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBagOpen, isDrawerOpen]);
+  }, [isBagOpen, isDrawerOpen, onActivePanelChange, onDrawerOpenChange]);
 
   const activeFrame = useMemo(
     () => interpolateTelemetryFrame(caseData.frames, currentTimeSec),
@@ -236,35 +206,16 @@ export function Workspace({
     [caseData.clues, activePanel],
   );
 
-  const handleSelectSubsystem = useCallback(
-    (subsystemId: ComponentId, defaultPanel?: EvidencePanelId) => {
-      const targetPanel = defaultPanel ?? getSubsystemMeta(subsystemId).defaultPanel;
-      setSelectedSubsystem(subsystemId);
-      setActivePanel(targetPanel);
-      setIsDrawerOpen(true);
-      setFocusSeq((prev) => prev + 1);
-      setInspectedSubsystems((prev) => {
-        if (prev.has(subsystemId)) {
-          return prev;
-        }
-        const next = new Set(prev);
-        next.add(subsystemId);
-        return next;
-      });
-    },
-    [],
-  );
-
   const handleJumpToClue = useCallback(
     (panel: EvidencePanelId, t?: number) => {
-      setActivePanel(panel);
-      setIsDrawerOpen(true);
+      onActivePanelChange(panel);
+      onDrawerOpenChange(true);
       setIsBagOpen(false);
       if (t !== undefined) {
-        seek(t);
+        onSeek(t);
       }
     },
-    [seek],
+    [onActivePanelChange, onDrawerOpenChange, onSeek],
   );
 
   const handlePinTrigger = useCallback(
@@ -275,7 +226,7 @@ export function Workspace({
       const bagRect = bagButtonRef.current?.getBoundingClientRect();
       if (!originRect || !bagRect) {
         setBagPulse(true);
-        window.setTimeout(() => setBagPulse(false), 380);
+        window.setTimeout(() => setBagPulse(false), 360);
         return;
       }
       const startX = originRect.left + originRect.width * 0.5;
@@ -297,8 +248,8 @@ export function Workspace({
       window.setTimeout(() => {
         setFlyingTag((curr) => (curr && curr.key === seq ? null : curr));
         setBagPulse(true);
-        window.setTimeout(() => setBagPulse(false), 360);
-      }, 460);
+        window.setTimeout(() => setBagPulse(false), 340);
+      }, 420);
     },
     [pinnedClueIds],
   );
@@ -306,11 +257,8 @@ export function Workspace({
   const activePanelMeta = getPanelMeta(activePanel);
   const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
   const isAtEnd = currentTimeSec >= maxDurationSec - 0.02;
-
-  // Slide-up Film-Strip Scrubber shown ONLY in Replay mode or when paper drawer is open
   const showFilmStrip = sceneMode === 'replay' || isDrawerOpen;
 
-  // 4-step workflow progression
   const currentWorkflowStep =
     pinnedClues.length > 0
       ? 4
@@ -326,157 +274,85 @@ export function Workspace({
       ? getSubsystemMeta(hoveredSubsystem)
       : null;
 
+  const showGuidedCoach =
+    caseData.code === 'CC-01' &&
+    !dismissedGuidedWalkthrough &&
+    !postVerdictReview;
+  const showTargetPill =
+    !isDrawerOpen && (Boolean(focusedSubsystemMeta) || sceneMode === 'replay');
+
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#1A1612] text-[#E8DCC2] select-none">
-      {/* Full-Screen Golden-Hour 3D / Blueprint Crash Scene */}
-      <div className="absolute inset-0 z-0">
-        <SceneContainer
-          caseData={caseData}
-          sceneMode={sceneMode}
-          onSceneModeChange={setSceneMode}
-          headless={true}
-          currentTimeSec={currentTimeSec}
-          showVerdictMarkers={postVerdictReview}
-          selectedSubsystem={selectedSubsystem}
-          inspectedSubsystems={inspectedSubsystems}
-          focusSeq={focusSeq}
-          focusFromExternal={true}
-          resetCameraSeq={resetCameraSeq}
-          xrayMode={xrayMode}
-          onXrayModeChange={setXrayMode}
-          qualityMode={qualityMode}
-          onQualityModeChange={setQualityMode}
-          showGpsTrack={showGpsTrack}
-          onShowGpsTrackChange={setShowGpsTrack}
-          followDrone={followDrone}
-          onFollowDroneChange={setFollowDrone}
-          force2DOnly={force2DOnly}
-          onForce2DOnlyChange={setForce2DOnly}
-          onHoverSubsystemChange={setHoveredSubsystem}
-          onWebGLStatusChange={({ show2D }) => setShow2DActive(show2D)}
-          onSelectSubsystem={(id) => handleSelectSubsystem(id)}
-          onJumpToTime={seek}
-        />
-      </div>
-
-      {/* Floating Top Bar HUD */}
-      <header className="pointer-events-none fixed inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2.5">
-        {/* Top-Left Case Tag */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2]/95 px-2.5 py-1.5 text-[#2B2118] shadow-lg backdrop-blur-xs">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onBackToDesk}
-              title="Return to Case Desk"
-              className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-2 py-1 text-[11px] font-medium text-[#2B2118] hover:border-[#D9A441]"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              Desk
-            </button>
-            <button
-              type="button"
-              onClick={onOpenBrief}
-              title="Open Case Briefing & Witness Statement"
-              className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-2 py-1 text-[11px] font-medium text-[#2B2118] hover:border-[#D9A441]"
-            >
-              Brief
-            </button>
-          </div>
-
-          <span className="h-4 w-px bg-[#C9B99B]" aria-hidden="true" />
-
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#2B2118]/30 bg-[#D9A441] px-2 py-0.5 font-stamp text-xs font-bold text-[#2B2118]">
-              <span
-                aria-hidden="true"
-                className="inline-block h-1.5 w-1.5 rounded-full border border-[#2B2118] bg-[#2B2118]"
+    <div className="pointer-events-none fixed inset-0 z-20 select-none">
+      {/* Top Floating Navigation & Actions Strip */}
+      <header className="fixed inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
+        {/* Top-Left Compact Case Strip */}
+        <div className="pointer-events-auto hw-glass flex flex-wrap items-center gap-2 border px-2.5 py-1.5 font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              playSwitchClick();
+              onBackToDesk();
+            }}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A838E] hover:text-[#F2F0EA]"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            DESK
+          </button>
+          <span className="text-[#242930]" aria-hidden="true">/</span>
+          <button
+            type="button"
+            onClick={() => {
+              playSwitchClick();
+              onOpenBrief();
+            }}
+            className="text-[11px] font-semibold text-[#7A838E] hover:text-[#F2F0EA]"
+          >
+            BRIEF
+          </button>
+          <span className="h-3.5 w-px bg-[#242930]" aria-hidden="true" />
+          <span className="font-bold text-[#FF4D1A]">{caseData.code}</span>
+          <h1 className="max-w-[160px] truncate font-display text-xs font-semibold tracking-wide text-[#F2F0EA] uppercase sm:max-w-[220px]">
+            {caseData.title.replace(/^Case\s*\d+\s*:\s*/i, '')}
+          </h1>
+          {isProceduralCaseId(caseData.id) && (
+            <div className="hidden items-center gap-1.5 sm:flex">
+              <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
+              <CopyCaseLinkButton
+                seed={caseData.seed}
+                difficulty={caseData.difficulty}
+                label="LINK"
+                compact
               />
-              {caseData.code}
-            </span>
-            <h1 className="max-w-[180px] truncate font-sans text-xs font-semibold text-[#2B2118] sm:max-w-[260px] sm:text-[13px]">
-              {caseData.title}
-            </h1>
-            {isProceduralCaseId(caseData.id) && (
-              <div className="hidden items-center gap-1.5 sm:flex">
-                <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
-                <CopyCaseLinkButton
-                  seed={caseData.seed}
-                  difficulty={caseData.difficulty}
-                  label="Link"
-                  compact
-                />
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Top-Center 4-Step Guided Tracker */}
-        <div className="pointer-events-auto hidden flex-col items-center gap-1 xl:flex">
-          <div className="flex items-center gap-1.5 rounded-[2px] border border-[#C9B99B]/45 bg-[#1A1612]/90 px-3 py-1.5 text-[11px] text-[#E8DCC2] shadow-lg backdrop-blur-xs">
-            {[
-              { step: 1, label: '1. Inspect Parts' },
-              { step: 2, label: '2. Check Evidence' },
-              { step: 3, label: '3. Pin Clues' },
-              { step: 4, label: '4. Verdict' },
-            ].map((item, idx) => {
-              const isDone = item.step < currentWorkflowStep;
-              const isActive = item.step === currentWorkflowStep;
-              return (
-                <div key={item.step} className="flex items-center gap-1.5">
-                  {idx > 0 && <span className="text-[#6B5B4A]">→</span>}
-                  <span
-                    className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] tracking-wide ${
-                      isActive
-                        ? 'border border-[#D9A441] bg-[#D9A441]/20 font-semibold text-[#D9A441]'
-                        : isDone
-                          ? 'text-[#89A885]'
-                          : 'text-[#C9B99B]/70'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </div>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setShowTrackerHelp((prev) => !prev)}
-              aria-label="Toggle workflow instructions"
-              aria-expanded={showTrackerHelp}
-              className="ml-1 rounded-[2px] border border-[#C9B99B]/35 p-0.5 text-[#C9B99B] hover:border-[#D9A441] hover:text-[#D9A441]"
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {showTrackerHelp && (
-            <div className="rounded-[2px] border border-[#D9A441]/45 bg-[#1A1612]/95 px-3 py-1 font-sans text-[11px] text-[#E8DCC2] shadow-md">
-              Click any pulsing orange subsystem on the drone to open its chart sheet, pin key
-              anomalies to your Evidence Bag, then file your Verdict.
             </div>
           )}
         </div>
 
-        {/* Top-Right Field Manual, Verdict Stamp & Post-Verdict Return */}
+        {/* Top-Right Field Manual + File Verdict */}
         <div className="pointer-events-auto flex items-center gap-2">
           {postVerdictReview && (
-            <div className="hidden items-center gap-1.5 rounded-[2px] border border-[#D9A441]/60 bg-[#1A1612]/92 px-2.5 py-1 text-[11px] shadow-lg sm:flex">
-              <span className="font-stamp text-[#D9A441]">POST-VERDICT</span>
+            <div className="hw-glass hidden items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] sm:flex">
+              <span className="font-bold text-[#E2B753]">REVIEW</span>
               <button
                 type="button"
-                onClick={() => seek(caseData.faultOnsetSec)}
-                className="rounded-[2px] border border-[#D9A441]/40 bg-[#2A2118] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#E8DCC2] hover:border-[#D9A441]"
+                onClick={() => {
+                  playSwitchClick();
+                  onSeek(caseData.faultOnsetSec);
+                }}
+                className="border border-[#242930] bg-[#0A0B0D] px-1.5 py-0.5 tabular-nums text-[#E2B753] hover:border-[#E2B753]"
               >
-                Onset {caseData.faultOnsetSec.toFixed(1)}s
+                ONSET {caseData.faultOnsetSec.toFixed(1)}s
               </button>
               {onViewReport && (
                 <button
                   type="button"
-                  onClick={onViewReport}
-                  className="inline-flex items-center gap-1 rounded-[2px] border border-[#4C6E8A] bg-[#4C6E8A]/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#E8DCC2] hover:bg-[#4C6E8A]/35"
+                  onClick={() => {
+                    playSwitchClick();
+                    onViewReport();
+                  }}
+                  className="inline-flex items-center gap-1 border border-[#5B8FB9]/60 bg-[#5B8FB9]/15 px-2 py-0.5 font-semibold text-[#F2F0EA] hover:bg-[#5B8FB9]/30"
                 >
                   <FileText className="h-3 w-3" />
-                  Report
+                  REPORT
                 </button>
               )}
             </div>
@@ -484,101 +360,129 @@ export function Workspace({
 
           <button
             type="button"
-            onClick={() => onOpenManual('steps')}
-            title="Open Pocket Field Manual & 4-Cause Cheat Sheet (Shortcut: H)"
-            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#B5842A] bg-[#F3DFAD] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#2B2118] shadow-lg transition-colors hover:bg-[#D9A441]"
+            onClick={() => {
+              playSwitchClick();
+              onOpenManual('steps');
+            }}
+            title="Open Pocket Field Manual & 4-Cause Guide (Shortcut: H)"
+            className="hw-glass inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#F2F0EA] transition-colors hover:border-[#E2B753] hover:text-[#E2B753]"
           >
-            <BookOpen className="h-3.5 w-3.5 text-[#2B2118]" />
-            <span className="hidden sm:inline">Field Manual</span>
-            <span>(H)</span>
+            <BookOpen className="h-3.5 w-3.5 text-[#E2B753]" />
+            <span className="hidden sm:inline">MANUAL</span>
+            <span>[H]</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setIsVerdictModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-[2px] border-2 border-[#B3261E] bg-[#E8DCC2] px-3 py-1.5 font-stamp text-xs font-bold tracking-wider text-[#B3261E] shadow-lg transition-colors hover:bg-[#F2E9D5]"
+            onClick={() => {
+              playSwitchClick();
+              setIsVerdictModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 border border-[#FF4D1A] bg-[#FF4D1A] px-3 py-1.5 font-mono text-xs font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
           >
-            <FileCheck2 className="h-4 w-4" />
+            <FileCheck2 className="h-3.5 w-3.5" />
             <span>FILE VERDICT</span>
-            <span className="rounded-[2px] bg-[#B3261E] px-1.5 py-0.2 font-mono text-[10px] tabular-nums text-[#F2E9D5]">
+            <span className="bg-[#0A0B0D] px-1.5 py-0.2 tabular-nums text-[#F2F0EA]">
               {pinnedClues.length}
             </span>
           </button>
         </div>
       </header>
 
-      {/* Top-Left Floating Stack: Case 01 Guided Coach Slip + Hover / Active Target Pill */}
-      {(() => {
-        const showGuidedCoach =
-          caseData.code === 'CC-01' &&
-          !dismissedGuidedWalkthrough &&
-          !postVerdictReview;
-        const showTargetPill = !isDrawerOpen && (Boolean(focusedSubsystemMeta) || sceneMode === 'replay');
-        if (!showGuidedCoach && !showTargetPill) {
-          return null;
-        }
-        return (
-          <div className="pointer-events-none fixed top-[68px] left-3 z-20 flex flex-col items-start gap-2">
-            {showGuidedCoach && (
-              <GuidedCoachNote
-                inspectedCount={inspectedSubsystems.size}
-                isDrawerOpen={isDrawerOpen}
-                pinnedCount={pinnedClues.length}
-                onDismiss={onDismissGuidedWalkthrough}
-              />
-            )}
+      {/* Ultra-Slim 4-Step Workflow Strip Under Heading Tape */}
+      <div className="pointer-events-none fixed top-11 left-1/2 z-20 hidden -translate-x-1/2 xl:flex">
+        <div className="flex items-center gap-2 font-mono text-[10px] tracking-wider uppercase">
+          {[
+            { step: 1, label: '01 INSPECT' },
+            { step: 2, label: '02 DATA' },
+            { step: 3, label: '03 PIN' },
+            { step: 4, label: '04 VERDICT' },
+          ].map((item, idx) => {
+            const isDone = item.step < currentWorkflowStep;
+            const isActive = item.step === currentWorkflowStep;
+            return (
+              <div key={item.step} className="flex items-center gap-2">
+                {idx > 0 && <span className="text-[#7A838E]/50">→</span>}
+                <span
+                  className={
+                    isActive
+                      ? 'font-bold text-[#FF4D1A]'
+                      : isDone
+                        ? 'text-[#3FB950]'
+                        : 'text-[#7A838E]/65'
+                  }
+                >
+                  {item.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
-            {showTargetPill && (
-              <div className="hidden rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/88 px-2.5 py-1 font-mono text-[11px] text-[#E8DCC2] backdrop-blur-xs sm:block">
-                {sceneMode === 'replay' ? (
-                  <span className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1.5 text-[#D9A441]">
-                      <span className="h-2 w-2 rounded-full bg-[#D9A441]" />
-                      True IMU
-                    </span>
-                    {showGpsTrack && (
-                      <span
-                        className={`inline-flex items-center gap-1.5 ${
-                          postVerdictReview ? 'text-[#E4572E]' : 'text-[#89A8C4]'
-                        }`}
-                      >
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            postVerdictReview ? 'bg-[#E4572E]' : 'bg-[#4C6E8A]'
-                          }`}
-                        />
-                        GPS Track
-                      </span>
-                    )}
+      {/* Top-Left Sub-Stack (Below ReconHudOverlay's REC/AUDIO/FX row at top-[52px]): Coach Slip + Target Readout */}
+      {(showGuidedCoach || showTargetPill) && (
+        <div className="pointer-events-none fixed top-[84px] left-3 z-20 flex flex-col items-start gap-2">
+          {showGuidedCoach && (
+            <GuidedCoachNote
+              inspectedCount={inspectedSubsystems.size}
+              isDrawerOpen={isDrawerOpen}
+              pinnedCount={pinnedClues.length}
+              onDismiss={onDismissGuidedWalkthrough}
+            />
+          )}
+
+          {showTargetPill && (
+            <div className="hw-glass hidden border px-2.5 py-1 font-mono text-[10px] tracking-wider uppercase sm:block">
+              {sceneMode === 'replay' ? (
+                <span className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-[#E2B753]">
+                    <span className="h-1.5 w-1.5 bg-[#E2B753]" />
+                    TRUE IMU
                   </span>
-                ) : focusedSubsystemMeta ? (
-                  <span>
-                    Target: <span className="text-[#D9A441]">{focusedSubsystemMeta.name}</span> →{' '}
+                  {showGpsTrack && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 ${
+                        postVerdictReview ? 'text-[#FF4D1A]' : 'text-[#5B8FB9]'
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 ${
+                          postVerdictReview ? 'bg-[#FF4D1A]' : 'bg-[#5B8FB9]'
+                        }`}
+                      />
+                      GPS TRACK
+                    </span>
+                  )}
+                </span>
+              ) : focusedSubsystemMeta ? (
+                <span className="text-[#7A838E]">
+                  TARGET <span className="text-[#E2B753]">{focusedSubsystemMeta.shortName}</span> →{' '}
+                  <span className="text-[#F2F0EA]">
                     {getPanelMeta(focusedSubsystemMeta.defaultPanel).shortLabel}
                   </span>
-                ) : null}
-              </div>
-            )}
-          </div>
-        );
-      })()}
+                </span>
+              ) : null}
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Right Sliding Aged-Paper Evidence Drawer (Starts Closed) */}
+      {/* Right Sliding Hardware Telemetry Drawer */}
       <aside
-        aria-label="Field Dossier Evidence Drawer"
+        aria-label="Black-Box Telemetry Drawer"
         aria-hidden={!isDrawerOpen}
-        className={`fixed top-16 right-3 bottom-14 z-30 flex w-[min(600px,calc(100vw-24px))] flex-col overflow-hidden rounded-[2px] transition-transform duration-300 ease-out paper-surface ${
+        className={`fixed top-14 right-3 bottom-[84px] z-30 flex w-[min(600px,calc(100vw-24px))] flex-col overflow-hidden border border-[#242930] bg-[#0D0F12]/92 shadow-2xl backdrop-blur-md transition-transform duration-250 ease-out ${
           isDrawerOpen
             ? 'pointer-events-auto translate-x-0'
             : 'pointer-events-none translate-x-[108%]'
         }`}
       >
-        {/* Top Tab Strip inside Aged Paper Drawer */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#C9B99B] bg-[#DFD1B4] px-3 pt-2">
+        <div className="flex items-center justify-between gap-2 border-b border-[#242930] bg-[#0A0B0D] px-3 pt-2">
           <div
             role="tablist"
             aria-label="Forensic Evidence Panels"
-            className="paper-scroll flex flex-1 items-center gap-1 overflow-x-auto pb-0"
+            className="hw-scroll flex flex-1 items-center gap-1 overflow-x-auto pb-0"
           >
             {EVIDENCE_PANELS.map((panel) => {
               const selected = activePanel === panel.id;
@@ -589,16 +493,17 @@ export function Workspace({
                   role="tab"
                   id={`tab-${panel.id}`}
                   aria-selected={selected}
-                  onClick={() => setActivePanel(panel.id)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-t-[2px] border border-b-0 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  onClick={() => {
+                    playSwitchClick();
+                    onActivePanelChange(panel.id);
+                  }}
+                  className={`flex shrink-0 items-center gap-1.5 border border-b-0 px-2.5 py-1.5 font-mono text-[11px] font-semibold whitespace-nowrap transition-colors ${
                     selected
-                      ? 'border-[#C9B99B] bg-[#E8DCC2] text-[#2B2118]'
-                      : 'border-transparent bg-transparent text-[#6B5B4A] hover:text-[#2B2118]'
+                      ? 'border-[#242930] bg-[#0D0F12] text-[#FF4D1A]'
+                      : 'border-transparent bg-transparent text-[#7A838E] hover:text-[#F2F0EA]'
                   }`}
                 >
-                  <kbd className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-1 font-mono text-[10px] text-[#6B5B4A]">
-                    {panel.shortcut}
-                  </kbd>
+                  <span className="text-[10px] opacity-75">[{panel.shortcut}]</span>
                   <span>{panel.shortLabel}</span>
                 </button>
               );
@@ -607,34 +512,35 @@ export function Workspace({
 
           <button
             type="button"
-            onClick={() => setIsDrawerOpen(false)}
-            aria-label="Close Evidence Drawer"
-            className="mb-1.5 shrink-0 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-1 text-[#6B5B4A] hover:border-[#B3261E] hover:text-[#B3261E]"
+            onClick={() => {
+              playSwitchClick();
+              onDrawerOpenChange(false);
+            }}
+            aria-label="Close Telemetry Drawer"
+            className="mb-1.5 shrink-0 border border-[#242930] bg-[#0D0F12] p-1 text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Drawer Panel Subheader */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8CBB0] bg-[#E8DCC2] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242930] bg-[#0D0F12] px-4 py-2">
           <div>
-            <h2 className="font-stamp text-sm tracking-wide text-[#2B2118]">
+            <h2 className="font-display text-sm font-bold tracking-wide text-[#F2F0EA] uppercase">
               {activePanelMeta.label}
             </h2>
-            <p className="text-[11px] text-[#6B5B4A]">{activePanelMeta.description}</p>
+            <p className="text-[11px] text-[#7A838E]">{activePanelMeta.description}</p>
           </div>
           {selectedSubsystem && (
-            <span className="rounded-[2px] border border-[#C9B99B] bg-[#EFE5CE] px-2 py-0.5 font-mono text-[10px] font-medium text-[#2B2118]">
-              Part: {getSubsystemMeta(selectedSubsystem).shortName}
+            <span className="border border-[#242930] bg-[#0A0B0D] px-2 py-0.5 font-mono text-[10px] font-medium text-[#E2B753]">
+              PART: {getSubsystemMeta(selectedSubsystem).shortName}
             </span>
           )}
         </div>
 
-        {/* Scrollable Evidence Panel Content */}
         <div
           role="tabpanel"
           aria-labelledby={`tab-${activePanel}`}
-          className="paper-scroll flex-1 overflow-y-auto bg-[#E8DCC2] p-4 select-text"
+          className="hw-scroll flex-1 overflow-y-auto p-4 select-text"
         >
           {activePanel === 'flight_path' && (
             <FlightPathPanel
@@ -649,7 +555,7 @@ export function Workspace({
               pinnedClueIds={pinnedClueIds}
               onTogglePin={onTogglePin}
               onPinTrigger={handlePinTrigger}
-              onJumpToTime={seek}
+              onJumpToTime={onSeek}
             />
           )}
 
@@ -665,7 +571,7 @@ export function Workspace({
               pinnedClueIds={pinnedClueIds}
               onTogglePin={onTogglePin}
               onPinTrigger={handlePinTrigger}
-              onJumpToTime={seek}
+              onJumpToTime={onSeek}
             />
           )}
 
@@ -677,7 +583,7 @@ export function Workspace({
               pinnedClueIds={pinnedClueIds}
               onTogglePin={onTogglePin}
               onPinTrigger={handlePinTrigger}
-              onJumpToTime={seek}
+              onJumpToTime={onSeek}
             />
           )}
 
@@ -693,7 +599,7 @@ export function Workspace({
               pinnedClueIds={pinnedClueIds}
               onTogglePin={onTogglePin}
               onPinTrigger={handlePinTrigger}
-              onJumpToTime={seek}
+              onJumpToTime={onSeek}
             />
           )}
 
@@ -708,15 +614,15 @@ export function Workspace({
               pinnedClueIds={pinnedClueIds}
               onTogglePin={onTogglePin}
               onPinTrigger={handlePinTrigger}
-              onJumpToTime={seek}
+              onJumpToTime={onSeek}
             />
           )}
         </div>
       </aside>
 
-      {/* Evidence Bag Overlay Drawer (Cork/Leather) */}
+      {/* Evidence Bag Popover Overlay */}
       {isBagOpen && (
-        <div className="fixed bottom-16 left-3 z-40 h-[min(480px,calc(100vh-140px))] w-[min(390px,calc(100vw-24px))]">
+        <div className="pointer-events-auto fixed bottom-16 left-3 z-40 h-[min(460px,calc(100vh-140px))] w-[min(390px,calc(100vw-24px))]">
           <EvidencePinboard
             pinnedClues={pinnedClues}
             onUnpin={onTogglePin}
@@ -731,12 +637,11 @@ export function Workspace({
         </div>
       )}
 
-      {/* Bottom Film-Strip Scrubber + Bottom Control Docks + Permanent Synthetic Stamp */}
+      {/* Bottom Scrubber + Bottom Control Docks + Permanent Synthetic Notice */}
       <div className="pointer-events-none fixed inset-x-3 bottom-1.5 z-20 flex flex-col gap-1.5">
-        {/* Film-Strip Timeline Scrubber: strictly visible ONLY in Replay mode or open Drawer */}
         {showFilmStrip && (
           <div
-            className={`pointer-events-auto film-strip-bar w-full rounded-[2px] px-3 py-1.5 shadow-xl transition-all ${
+            className={`pointer-events-auto film-strip-bar w-full border border-[#242930] px-3 py-1.5 shadow-xl transition-all ${
               isDrawerOpen
                 ? 'lg:mr-[616px] lg:max-w-[calc(100vw-636px)]'
                 : 'mx-auto max-w-2xl'
@@ -746,7 +651,10 @@ export function Workspace({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={togglePlay}
+                  onClick={() => {
+                    playSwitchClick();
+                    onTogglePlay();
+                  }}
                   aria-label={
                     isPlaying
                       ? 'Pause flight playback'
@@ -754,17 +662,20 @@ export function Workspace({
                         ? 'Replay flight'
                         : 'Play flight playback'
                   }
-                  title="Play / Pause (Shortcut: Space)"
-                  className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-[#D9A441] bg-[#D9A441]/20 px-2 font-mono text-[11px] font-semibold text-[#D9A441] hover:bg-[#D9A441]/30"
+                  title="Play / Pause (Space)"
+                  className="inline-flex h-7 items-center gap-1 border border-[#FF4D1A]/75 bg-[#FF4D1A]/15 px-2 font-mono text-[11px] font-semibold text-[#FF4D1A] hover:bg-[#FF4D1A]/25"
                 >
                   {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                   <span>{isPlaying ? 'PAUSE' : isAtEnd ? 'REPLAY' : 'PLAY'}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={reset}
+                  onClick={() => {
+                    playSwitchClick();
+                    onResetPlayback();
+                  }}
                   aria-label="Reset scrubber to 0.0s"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612] text-[#C9B99B] hover:border-[#D9A441] hover:text-[#E8DCC2]"
+                  className="inline-flex h-7 w-7 items-center justify-center border border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
                 >
                   <RotateCcw className="h-3 w-3" />
                 </button>
@@ -781,7 +692,7 @@ export function Workspace({
                   max={maxDurationSec}
                   step={0.05}
                   value={currentTimeSec}
-                  onChange={(e) => seek(Number(e.target.value))}
+                  onChange={(e) => onSeek(Number(e.target.value))}
                   className="w-full"
                 />
               </div>
@@ -791,12 +702,15 @@ export function Workspace({
                   <button
                     key={s}
                     type="button"
-                    onClick={() => setSpeed(s)}
+                    onClick={() => {
+                      playSwitchClick();
+                      onSpeedChange(s);
+                    }}
                     aria-pressed={speed === s}
-                    className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                    className={`border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                       speed === s
-                        ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
-                        : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
+                        ? 'border-[#FF4D1A] bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                        : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
                     }`}
                   >
                     {s}x
@@ -804,23 +718,23 @@ export function Workspace({
                 ))}
               </div>
 
-              <div className="font-mono text-xs tabular-nums text-[#E8DCC2]">
-                <span className="font-semibold text-[#D9A441]">
+              <div className="font-mono text-xs tabular-nums text-[#F2F0EA]">
+                <span className="font-semibold text-[#E2B753]">
                   {currentTimeSec.toFixed(1)}s
                 </span>
-                <span className="text-[#C9B99B]/75"> / {maxDurationSec.toFixed(1)}s</span>
+                <span className="text-[#7A838E]"> / {maxDurationSec.toFixed(1)}s</span>
               </div>
             </div>
 
             {postVerdictReview && (
-              <div className="relative mt-1 h-1 w-full bg-[#2A2118]">
+              <div className="relative mt-1 h-1 w-full bg-[#1C2128]">
                 <div
-                  className="absolute top-0 h-1 w-1.5 -translate-x-1/2 bg-[#D9A441]"
+                  className="absolute top-0 h-1 w-1.5 -translate-x-1/2 bg-[#E2B753]"
                   style={{ left: `${onsetPct}%` }}
                   title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
                 />
                 <div
-                  className="absolute top-0 right-0 h-1 w-1.5 bg-[#B3261E]"
+                  className="absolute top-0 right-0 h-1 w-1.5 bg-[#EF4444]"
                   title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
                 />
               </div>
@@ -828,60 +742,70 @@ export function Workspace({
           </div>
         )}
 
-        {/* Bottom-Left Evidence & Subsystems Dock + Bottom-Right Compact Scene Controls */}
         <div className="flex flex-wrap items-end justify-between gap-2">
-          {/* Bottom-Left Dock */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          {/* Bottom-Left: SignalScopeCanvas + Evidence Bag + 5 Hardware Buttons */}
+          <div className="pointer-events-auto flex flex-wrap items-end gap-1.5">
+            <div className="hidden xl:block">
+              <SignalScopeCanvas
+                vibrationRmsG={activeFrame.vibrationRmsG}
+                residualM={activeFrame.gpsImuResidualM}
+                active={true}
+              />
+            </div>
+
             <button
               ref={bagButtonRef}
               type="button"
-              onClick={() => setIsBagOpen((prev) => !prev)}
+              onClick={() => {
+                playSwitchClick();
+                setIsBagOpen((prev) => !prev);
+              }}
               aria-expanded={isBagOpen}
-              className={`inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1.5 text-xs font-semibold shadow-lg transition-all ${
+              className={`hw-glass inline-flex items-center gap-2 border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-all ${
                 isBagOpen
-                  ? 'border-[#D9A441] bg-[#3A2E22] text-[#E8DCC2]'
-                  : 'border-[#D9A441]/70 bg-[#2A2118]/95 text-[#E8DCC2] hover:border-[#D9A441]'
-              } ${bagPulse ? 'scale-105 ring-2 ring-[#D9A441]' : ''}`}
+                  ? 'border-[#E2B753] text-[#E2B753]'
+                  : 'text-[#F2F0EA] hover:border-[#E2B753]'
+              } ${bagPulse ? 'ring-2 ring-[#FF4D1A]' : ''}`}
             >
-              <Briefcase className="h-3.5 w-3.5 text-[#D9A441]" />
-              <span className="font-stamp text-[11px] tracking-wider">EVIDENCE BAG</span>
-              <span className="rounded-[2px] bg-[#D9A441] px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums text-[#2B2118]">
+              <Briefcase className="h-3.5 w-3.5 text-[#E2B753]" />
+              <span>BAG</span>
+              <span className="bg-[#E2B753] px-1.5 py-0.2 text-[10px] font-bold tabular-nums text-[#0A0B0D]">
                 {pinnedClues.length}
               </span>
             </button>
 
             <div
               role="group"
-              aria-label="Drone Subsystem Quick-Dock"
-              className="hidden flex-wrap items-center gap-1 rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/90 p-1 shadow-lg backdrop-blur-xs md:flex"
+              aria-label="Drone Hardware Subsystems"
+              className="hw-glass hidden items-center gap-1 border p-1 font-mono md:flex"
             >
-              {SUBSYSTEMS.map((sub) => {
+              {SUBSYSTEMS.map((sub, idx) => {
                 const isSelected = selectedSubsystem === sub.id;
                 const isInspected = inspectedSubsystems.has(sub.id);
                 return (
                   <button
                     key={sub.id}
                     type="button"
-                    onClick={() => handleSelectSubsystem(sub.id, sub.defaultPanel)}
+                    onClick={() => onSelectSubsystem(sub.id, sub.defaultPanel)}
                     aria-pressed={isSelected}
                     title={`${sub.name} → ${getPanelMeta(sub.defaultPanel).shortLabel}`}
-                    className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[10px] font-medium transition-colors ${
                       isSelected
-                        ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
+                        ? 'border-[#E2B753] bg-[#E2B753]/15 text-[#E2B753]'
                         : isInspected
-                          ? 'border-[#5E7F5A]/70 bg-[#5E7F5A]/15 text-[#E8DCC2] hover:border-[#D9A441]'
-                          : 'border-[#C9B99B]/25 bg-[#231D17] text-[#E8DCC2]/90 hover:border-[#E4572E]'
+                          ? 'border-[#3FB950]/50 bg-[#3FB950]/10 text-[#F2F0EA]'
+                          : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:border-[#FF4D1A] hover:text-[#F2F0EA]'
                     }`}
                   >
-                    {isInspected ? (
-                      <Check className="h-3 w-3 text-[#7BA576]" aria-hidden="true" />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="h-2 w-2 animate-pulse rounded-full bg-[#E4572E]"
-                      />
-                    )}
-                    <SubsystemIcon id={sub.id} />
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 ${
+                        isInspected
+                          ? 'bg-[#3FB950]'
+                          : 'animate-pulse bg-[#FF4D1A]'
+                      }`}
+                    />
+                    <span className="opacity-65">{idx + 1}</span>
                     <span className="hidden lg:inline">{sub.shortName}</span>
                   </button>
                 );
@@ -890,51 +814,60 @@ export function Workspace({
 
             <button
               type="button"
-              onClick={() => setIsDrawerOpen((prev) => !prev)}
+              onClick={() => {
+                playSwitchClick();
+                onDrawerOpenChange(!isDrawerOpen);
+              }}
               aria-expanded={isDrawerOpen}
-              className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11px] font-medium shadow-lg backdrop-blur-xs transition-colors ${
+              className={`hw-glass inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors ${
                 isDrawerOpen
-                  ? 'border-[#2B2118] bg-[#E8DCC2] text-[#2B2118]'
-                  : 'border-[#C9B99B]/45 bg-[#1A1612]/90 text-[#E8DCC2] hover:border-[#D9A441]'
+                  ? 'border-[#FF4D1A] bg-[#FF4D1A]/15 text-[#FF4D1A]'
+                  : 'text-[#F2F0EA] hover:border-[#FF4D1A]'
               }`}
             >
-              <FolderOpen className="h-3.5 w-3.5 text-[#D9A441]" />
-              <span>{isDrawerOpen ? 'Hide Dossier' : 'Open Telemetry'}</span>
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>{isDrawerOpen ? 'HIDE DATA' : 'TELEMETRY'}</span>
             </button>
           </div>
 
           {/* Bottom-Right Compact Scene Controls */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/90 p-1 text-[11px] shadow-lg backdrop-blur-xs">
+          <div className="pointer-events-auto hw-glass flex flex-wrap items-center gap-1 border p-1 font-mono text-[10px]">
             <div
               role="group"
               aria-label="3D Viewport Mode"
-              className="inline-flex rounded-[2px] border border-[#C9B99B]/30 bg-[#120F0C] p-0.5"
+              className="inline-flex border border-[#242930] bg-[#0A0B0D] p-0.5"
             >
               <button
                 type="button"
-                onClick={() => setSceneMode('wreckage')}
+                onClick={() => {
+                  playSwitchClick();
+                  onSceneModeChange('wreckage');
+                }}
                 aria-pressed={sceneMode === 'wreckage'}
-                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 font-semibold transition-colors ${
                   sceneMode === 'wreckage'
-                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
-                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
+                    ? 'bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                    : 'text-[#7A838E] hover:text-[#F2F0EA]'
                 }`}
               >
                 <Box className="h-3 w-3" />
-                Crash Site
+                WRECK
               </button>
               <button
                 type="button"
-                onClick={() => setSceneMode('replay')}
+                onClick={() => {
+                  playSwitchClick();
+                  onSceneModeChange('replay');
+                }}
                 aria-pressed={sceneMode === 'replay'}
-                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 font-semibold transition-colors ${
                   sceneMode === 'replay'
-                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
-                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
+                    ? 'bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                    : 'text-[#7A838E] hover:text-[#F2F0EA]'
                 }`}
               >
                 <Route className="h-3 w-3" />
-                Reconstruct Flight
+                REPLAY
               </button>
             </div>
 
@@ -942,46 +875,55 @@ export function Workspace({
               <button
                 type="button"
                 disabled={show2DActive}
-                onClick={() => setXrayMode((prev) => !prev)}
+                onClick={() => {
+                  playSwitchClick();
+                  onXrayModeChange(!xrayMode);
+                }}
                 aria-pressed={xrayMode}
-                title="Toggle X-Ray chassis cutaway (Shortcut: X)"
-                className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                title="Toggle X-Ray cutaway (X)"
+                className={`inline-flex items-center gap-1 border px-2 py-1 font-medium transition-colors ${
                   xrayMode && !show2DActive
-                    ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
-                    : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+                    ? 'border-[#E2B753] bg-[#E2B753]/20 text-[#E2B753]'
+                    : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
                 } disabled:cursor-not-allowed disabled:opacity-45`}
               >
                 <Eye className="h-3 w-3" />
-                X-Ray (X)
+                X-RAY
               </button>
             ) : (
               <>
                 <button
                   type="button"
-                  onClick={() => setShowGpsTrack((prev) => !prev)}
+                  onClick={() => {
+                    playSwitchClick();
+                    onShowGpsTrackChange(!showGpsTrack);
+                  }}
                   aria-pressed={showGpsTrack}
-                  className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                  className={`inline-flex items-center gap-1 border px-2 py-1 font-medium ${
                     showGpsTrack
-                      ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
-                      : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+                      ? 'border-[#5B8FB9] bg-[#5B8FB9]/20 text-[#F2F0EA]'
+                      : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E]'
                   }`}
                 >
                   <Navigation className="h-3 w-3" />
-                  GPS Track
+                  GPS
                 </button>
                 <button
                   type="button"
                   disabled={show2DActive}
-                  onClick={() => setFollowDrone((prev) => !prev)}
+                  onClick={() => {
+                    playSwitchClick();
+                    onFollowDroneChange(!followDrone);
+                  }}
                   aria-pressed={followDrone}
-                  className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                  className={`inline-flex items-center gap-1 border px-2 py-1 font-medium ${
                     followDrone && !show2DActive
-                      ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
-                      : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+                      ? 'border-[#E2B753] bg-[#E2B753]/20 text-[#E2B753]'
+                      : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E]'
                   } disabled:cursor-not-allowed disabled:opacity-45`}
                 >
                   <Crosshair className="h-3 w-3" />
-                  Follow
+                  FOLLOW
                 </button>
               </>
             )}
@@ -989,55 +931,63 @@ export function Workspace({
             <button
               type="button"
               disabled={show2DActive}
-              onClick={() => setQualityMode((prev) => (prev === 'high' ? 'low' : 'high'))}
+              onClick={() => {
+                playSwitchClick();
+                onQualityModeChange(qualityMode === 'high' ? 'low' : 'high');
+              }}
               aria-pressed={qualityMode === 'high'}
-              title="Toggle 3D shadow and DPR quality"
-              className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1 border px-2 py-1 font-medium ${
                 qualityMode === 'high' && !show2DActive
-                  ? 'border-[#D9A441]/55 bg-[#D9A441]/10 text-[#E8DCC2]'
-                  : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+                  ? 'border-[#242930] bg-[#14171C] text-[#F2F0EA]'
+                  : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E]'
               } disabled:cursor-not-allowed disabled:opacity-45`}
             >
               <Sun className="h-3 w-3" />
-              Shadows: {qualityMode === 'high' ? 'High' : 'Low'}
+              {qualityMode === 'high' ? 'HIGH' : 'LOW'}
             </button>
 
             <button
               type="button"
               disabled={show2DActive}
-              onClick={() => setResetCameraSeq((prev) => prev + 1)}
-              title="Reset camera overview (Shortcut: R)"
-              className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B]/30 bg-[#120F0C] px-2 py-1 text-[11px] font-medium text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2] disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={() => {
+                playSwitchClick();
+                onResetCamera();
+              }}
+              title="Reset camera overview (R)"
+              className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D] px-2 py-1 font-medium text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <RotateCcw className="h-3 w-3" />
-              Reset (R)
+              RESET
             </button>
 
             <button
               type="button"
-              onClick={() => setForce2DOnly((prev) => !prev)}
+              onClick={() => {
+                playSwitchClick();
+                onForce2DOnlyChange(!force2DOnly);
+              }}
               aria-pressed={force2DOnly}
-              className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1 border px-2 py-1 font-medium ${
                 force2DOnly
-                  ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
-                  : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2]'
+                  ? 'border-[#FF4D1A] bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                  : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
               }`}
             >
               <Layers className="h-3 w-3" />
-              {force2DOnly ? '3D View' : '2D Only'}
+              {force2DOnly ? '3D' : '2D'}
             </button>
           </div>
         </div>
 
-        {/* Permanent Bottom-Center Synthetic Telemetry Chrome Stamp */}
+        {/* Permanent Minimal Simulation Stamp */}
         <div className="flex justify-center">
-          <span className="rounded-[2px] border border-[#C9B99B]/20 bg-[#1A1612]/80 px-2.5 py-0.5 font-mono text-[10px] tracking-widest text-[#C9B99B]/75 uppercase">
+          <span className="border border-[#242930] bg-[#0D0F12]/75 px-2.5 py-0.5 font-mono text-[9px] tracking-widest text-[#7A838E] uppercase">
             SYNTHETIC TELEMETRY · EDUCATIONAL SIMULATION
           </span>
         </div>
       </div>
 
-      {/* Flying Brass Tag Animation Element */}
+      {/* Flying Pin Indicator */}
       {flyingTag && (() => {
         const flyStyle: FlyCssVars = {
           left: `${flyingTag.startX}px`,
@@ -1049,15 +999,14 @@ export function Workspace({
           <div
             key={flyingTag.key}
             aria-hidden="true"
-            className="brass-tag animate-fly-to-bag pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 shadow-xl"
+            className="animate-fly-to-bag pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 border border-[#FF4D1A] bg-[#0D0F12]/95 px-2 py-1 font-mono text-[10px] font-semibold text-[#FF4D1A] shadow-xl"
             style={flyStyle}
           >
-            <span>{flyingTag.label}</span>
+            + {flyingTag.label}
           </div>
         );
       })()}
 
-      {/* Verdict Submission Modal */}
       <VerdictModal
         isOpen={isVerdictModalOpen}
         caseData={caseData}

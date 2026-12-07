@@ -5,12 +5,14 @@ import { OVERVIEW_CAMERA_PRESET } from '../../domain/scenePresets';
 import type { CaseData, ComponentId } from '../../domain/types';
 import { CameraRig, type CameraFocusRequest } from './CameraRig';
 import { CrashDiorama } from './CrashDiorama';
+import { CrashEffects } from './CrashEffects';
 import { FlightReplayLayer } from './FlightReplayLayer';
 import { ProceduralDrone, computeDroneRestElevation } from './ProceduralDrone';
 
 interface CrashSceneCanvasProps {
   caseData: CaseData;
-  sceneMode: 'wreckage' | 'replay';
+  sceneMode: 'attract' | 'wreckage' | 'replay';
+  previewIndex?: number;
   currentTimeSec: number;
   showGpsTrack: boolean;
   followDrone: boolean;
@@ -24,12 +26,14 @@ interface CrashSceneCanvasProps {
   onSelectSubsystem: (id: ComponentId) => void;
   onHoverSubsystem: (id: ComponentId | null) => void;
   onJumpToTime: (t: number) => void;
+  onYawChange?: (yawDeg: number) => void;
   onContextLost: () => void;
 }
 
 export default function CrashSceneCanvas({
   caseData,
   sceneMode,
+  previewIndex = 0,
   currentTimeSec,
   showGpsTrack,
   followDrone,
@@ -43,6 +47,7 @@ export default function CrashSceneCanvas({
   onSelectSubsystem,
   onHoverSubsystem,
   onJumpToTime,
+  onYawChange,
   onContextLost,
 }: CrashSceneCanvasProps) {
   const cleanupContextListenerRef = useRef<(() => void) | null>(null);
@@ -70,6 +75,7 @@ export default function CrashSceneCanvas({
   }, [sceneMode, caseData.frames, currentTimeSec, projection]);
 
   const shadowsEnabled = qualityMode === 'high';
+  const restElevation = computeDroneRestElevation(caseData.crashSitePose.rotationDeg);
 
   return (
     <Canvas
@@ -98,31 +104,37 @@ export default function CrashSceneCanvas({
     >
       <color
         attach="background"
-        args={[sceneMode === 'replay' ? '#243242' : '#73584A']}
+        args={[sceneMode === 'replay' ? '#0C1219' : '#141920']}
       />
       <fog
         attach="fog"
-        args={sceneMode === 'replay' ? ['#2A3B4E', 18, 54] : ['#73584A', 12, 34]}
+        args={sceneMode === 'replay' ? ['#121B24', 18, 56] : ['#1F242B', 11, 34]}
       />
 
       <CrashDiorama
         environment={caseData.crashSitePose.environment}
         sceneMode={sceneMode}
         shadowsEnabled={shadowsEnabled}
+        previewIndex={previewIndex}
       />
 
-      {sceneMode === 'wreckage' ? (
-        <ProceduralDrone
-          crashSitePose={caseData.crashSitePose}
-          selectedSubsystem={selectedSubsystem}
-          hoveredSubsystem={hoveredSubsystem}
-          inspectedSubsystems={inspectedSubsystems}
-          xrayMode={xrayMode}
-          shadowsEnabled={shadowsEnabled}
-          showInspectionPulse={true}
-          onSelectSubsystem={onSelectSubsystem}
-          onHoverSubsystem={onHoverSubsystem}
-        />
+      {sceneMode !== 'replay' ? (
+        <>
+          <ProceduralDrone
+            crashSitePose={caseData.crashSitePose}
+            selectedSubsystem={selectedSubsystem}
+            hoveredSubsystem={hoveredSubsystem}
+            inspectedSubsystems={inspectedSubsystems}
+            xrayMode={xrayMode && sceneMode === 'wreckage'}
+            shadowsEnabled={shadowsEnabled}
+            showInspectionPulse={sceneMode === 'wreckage'}
+            interactive={sceneMode === 'wreckage'}
+            isDamagedState={true}
+            onSelectSubsystem={onSelectSubsystem}
+            onHoverSubsystem={onHoverSubsystem}
+          />
+          <CrashEffects origin={[0.06, restElevation, 0.04]} />
+        </>
       ) : (
         <FlightReplayLayer
           caseData={caseData}
@@ -143,10 +155,12 @@ export default function CrashSceneCanvas({
 
       <CameraRig
         mode={sceneMode}
+        previewIndex={previewIndex}
         focusRequest={focusRequest}
         crashRotationDeg={caseData.crashSitePose.rotationDeg}
         followDrone={followDrone}
         followPosition={followPosition}
+        onYawChange={onYawChange}
       />
     </Canvas>
   );

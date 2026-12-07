@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, Check, RotateCcw, X } from 'lucide-react';
+import { playSwitchClick } from '../lib/soundFx';
 
 interface FieldManualModalProps {
   isOpen: boolean;
@@ -18,22 +19,22 @@ const HOW_TO_STEPS: ReadonlyArray<{
   {
     step: 1,
     title: 'Inspect the Wreckage',
-    body: 'Orbit the 3D drone and click any glowing orange part (or use the bottom-left hardware buttons / keys 1–5).',
+    body: 'Orbit the 3D drone and click any glowing orange part (or use bottom-left hardware buttons / keys 1–5).',
   },
   {
     step: 2,
     title: "Read the Sheet & Spot What's Wrong",
-    body: 'Every paper sheet asks a simple question and shows what normal vs suspicious data looks like.',
+    body: 'Every telemetry drawer displays a question and a 1-line Normal vs Suspicious baseline.',
   },
   {
     step: 3,
     title: 'Pin 2–4 Clues as Proof',
-    body: "Click Pin Evidence on anything abnormal. Don't pin normal/benign noise—precision affects your score!",
+    body: "Click Pin Evidence on anything abnormal. Don't pin routine/benign noise—precision affects your score.",
   },
   {
     step: 4,
     title: 'File Your Official Verdict',
-    body: 'Click the red FILE VERDICT stamp, choose the matching cause, and review the unlocked 3D flight replay.',
+    body: 'Click FILE VERDICT, lock the matching root cause, and examine the unlocked 3D flight replay.',
   },
 ];
 
@@ -50,7 +51,7 @@ const CAUSE_CHEAT_SHEET: ReadonlyArray<{
     title: 'GPS Spoofing',
     badge: 'GNSS / POSITION',
     whatHappens:
-      'Fake satellite signals pull the reported GPS position and altitude away from where the drone is truly flying.',
+      'Counterfeit satellite signals pull reported GPS coordinates and altitude away from true inertial flight.',
     whereToLook: 'GPS Module → GPS / IMU Check (2) & Flight Path (1)',
     telltaleSign:
       'GPS-vs-IMU gap jumps past 10 m and GPS altitude splits from barometer',
@@ -60,7 +61,7 @@ const CAUSE_CHEAT_SHEET: ReadonlyArray<{
     title: 'Command Injection',
     badge: 'RADIO / MAVLINK',
     whatHappens:
-      'Unauthorized flight commands arrive over the 915 MHz telemetry radio mid-flight, hijacking mode or steering.',
+      'Unauthorized flight commands arrive over the 915 MHz telemetry radio mid-flight, hijacking mode or attitude targets.',
     whereToLook: 'Telemetry Radio → MAVLink Log (3) & Timeline (5)',
     telltaleSign:
       'Unsigned, invalid-signature, or duplicate sequence commands appear in the MAVLink Radio Log',
@@ -70,7 +71,7 @@ const CAUSE_CHEAT_SHEET: ReadonlyArray<{
     title: 'Mechanical Fault',
     badge: 'ROTOR / PROPULSION',
     whatHappens:
-      'A damaged propeller blade, bent shaft, or motor/ESC failure creates heavy shaking and starves one corner of lift.',
+      'A damaged propeller, bent shaft, or motor/ESC fault creates severe harmonic shaking and starves one corner of lift.',
     whereToLook: 'Propellers & Motors → Vibration / PWM (4)',
     telltaleSign:
       'Tall vibration spike at 115–180 Hz + one motor pinned near 100% PWM',
@@ -80,7 +81,7 @@ const CAUSE_CHEAT_SHEET: ReadonlyArray<{
     title: 'Sensor Attack / Gyro Aliasing',
     badge: 'MEMS GYRO / IMU',
     whatHappens:
-      'High-frequency interference folds into the control band, tricking the gyro into sensing tilt on a level drone.',
+      'High-frequency interference aliases down into the control band, tricking the gyro into sensing tilt on a level craft.',
     whereToLook: 'Flight Controller / IMU → GPS / IMU Check (2) & Vibration / PWM (4)',
     telltaleSign:
       'Low-frequency spike at 8–28 Hz + Gyro vs Accel diverges past 18° while motors counter-steer in opposing pairs',
@@ -91,8 +92,8 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{ keys: string; label: string }> = [
   { keys: '1–5', label: 'Panels' },
   { keys: 'X', label: 'X-Ray' },
   { keys: 'Space', label: 'Play / Pause' },
-  { keys: 'R', label: 'Reset Camera' },
-  { keys: 'H', label: 'Field Manual' },
+  { keys: 'R', label: 'Reset Cam' },
+  { keys: 'H', label: 'Manual' },
   { keys: 'Esc', label: 'Close' },
 ];
 
@@ -153,6 +154,7 @@ export function FieldManualModal({
   }, []);
 
   const handleResetWalkthroughClick = () => {
+    playSwitchClick();
     onResetWalkthrough();
     setWalkthroughResetAck(true);
   };
@@ -163,23 +165,25 @@ export function FieldManualModal({
       closedby="any"
       aria-labelledby={headingId}
       onClose={onClose}
-      className="paper-surface m-auto max-h-[calc(100vh-32px)] w-[min(48rem,calc(100vw-24px))] overflow-hidden rounded-[2px] border-2 border-[#B5842A] p-0 text-[#2B2118] shadow-2xl"
+      className="m-auto max-h-[calc(100vh-32px)] w-[min(48rem,calc(100vw-24px))] overflow-hidden border border-[#242930] bg-[#0D0F12]/95 p-0 text-[#F2F0EA] shadow-2xl backdrop-blur-md"
     >
       <div className="flex max-h-[calc(100vh-36px)] flex-col">
-        {/* Pocket Manual Brass-Bound Header */}
-        <header className="flex items-start justify-between gap-4 border-b border-[#C9B99B] bg-[#DFD1B4] px-5 py-4 sm:px-6">
+        <header className="flex items-start justify-between gap-4 border-b border-[#242930] bg-[#0D0F12] px-5 py-4 sm:px-6">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#9F6F1B] bg-[#D9A441] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#2B2118] uppercase">
+              <span className="inline-flex items-center gap-1.5 border border-[#FF4D1A]/60 bg-[#FF4D1A]/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#FF4D1A] uppercase">
                 <BookOpen className="h-3 w-3" />
-                POCKET REFERENCE
+                POCKET MANUAL
               </span>
-              <span className="font-mono text-[10px] font-semibold tracking-wider text-[#6B5B4A] uppercase">
-                FORENSIC FIELD HANDBOOK · NO SPOILERS
+              <span className="font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
+                FORENSIC FIELD REFERENCE · ZERO SPOILERS
               </span>
             </div>
-            <h1 id={headingId} className="font-stamp text-xl tracking-wide text-[#2B2118] sm:text-2xl">
-              FIELD INVESTIGATOR&apos;S MANUAL
+            <h1
+              id={headingId}
+              className="font-display text-xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-2xl"
+            >
+              BLACK-BOX RECON MANUAL
             </h1>
           </div>
 
@@ -187,28 +191,31 @@ export function FieldManualModal({
             type="button"
             onClick={onClose}
             aria-label="Close Field Manual"
-            className="shrink-0 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-1.5 text-[#6B5B4A] hover:border-[#B3261E] hover:text-[#B3261E]"
+            className="shrink-0 border border-[#242930] bg-[#0A0B0D] p-1.5 text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        {/* Manual Page Tabs */}
+        {/* Manual Tabs */}
         <div
           role="tablist"
           aria-label="Field Manual Sections"
-          className="flex border-b border-[#C9B99B] bg-[#E3D5B6] px-5 pt-2 sm:px-6"
+          className="flex border-b border-[#242930] bg-[#0A0B0D] px-5 pt-2 sm:px-6"
         >
           <button
             type="button"
             role="tab"
             id="manual-tab-steps"
             aria-selected={activeTab === 'steps'}
-            onClick={() => setActiveTab('steps')}
-            className={`rounded-t-[2px] border border-b-0 px-3.5 py-2 font-mono text-xs font-semibold transition-colors ${
+            onClick={() => {
+              playSwitchClick();
+              setActiveTab('steps');
+            }}
+            className={`border border-b-0 px-3.5 py-2 font-mono text-xs font-semibold transition-colors ${
               activeTab === 'steps'
-                ? 'border-[#C9B99B] bg-[#E8DCC2] text-[#2B2118]'
-                : 'border-transparent text-[#6B5B4A] hover:text-[#2B2118]'
+                ? 'border-[#242930] bg-[#0D0F12] text-[#FF4D1A]'
+                : 'border-transparent text-[#7A838E] hover:text-[#F2F0EA]'
             }`}
           >
             How to Play (4 Steps)
@@ -218,69 +225,66 @@ export function FieldManualModal({
             role="tab"
             id="manual-tab-causes"
             aria-selected={activeTab === 'causes'}
-            onClick={() => setActiveTab('causes')}
-            className={`rounded-t-[2px] border border-b-0 px-3.5 py-2 font-mono text-xs font-semibold transition-colors ${
+            onClick={() => {
+              playSwitchClick();
+              setActiveTab('causes');
+            }}
+            className={`border border-b-0 px-3.5 py-2 font-mono text-xs font-semibold transition-colors ${
               activeTab === 'causes'
-                ? 'border-[#C9B99B] bg-[#E8DCC2] text-[#2B2118]'
-                : 'border-transparent text-[#6B5B4A] hover:text-[#2B2118]'
+                ? 'border-[#242930] bg-[#0D0F12] text-[#FF4D1A]'
+                : 'border-transparent text-[#7A838E] hover:text-[#F2F0EA]'
             }`}
           >
             4 Crash Causes (Cheat Sheet)
           </button>
         </div>
 
-        {/* Scrollable Manual Pages */}
         <div
           role="tabpanel"
           aria-labelledby={activeTab === 'steps' ? 'manual-tab-steps' : 'manual-tab-causes'}
-          className="paper-scroll flex-1 overflow-y-auto bg-[#E8DCC2] p-5 sm:p-6"
+          className="hw-scroll flex-1 overflow-y-auto p-5 sm:p-6"
         >
           {activeTab === 'steps' ? (
             <div className="space-y-5">
-              <p className="text-xs leading-relaxed text-[#4A3C2E] sm:text-sm">
-                Every Crash Court dossier simulates a realistic drone incident using 2 Hz black-box
-                telemetry. Follow these four steps on any case:
+              <p className="text-xs leading-relaxed text-[#7A838E] sm:text-sm">
+                Each Crash Court simulation logs 2 Hz telemetry across 5 onboard subsystems. Follow
+                these four steps to isolate root cause:
               </p>
 
               <ol className="grid gap-3 sm:grid-cols-2">
                 {HOW_TO_STEPS.map((item) => (
                   <li
                     key={item.step}
-                    className="flex flex-col justify-between rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-4"
+                    className="border border-[#242930] bg-[#0A0B0D]/90 p-4"
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[#9F6F1B] bg-[#D9A441] font-mono text-xs font-bold text-[#2B2118]">
-                          {item.step}
-                        </span>
-                        <h2 className="font-stamp text-sm font-bold text-[#2B2118]">
-                          {item.title}
-                        </h2>
-                      </div>
-                      <p className="text-xs leading-relaxed text-[#4A3C2E]">{item.body}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[#FF4D1A]/60 bg-[#FF4D1A]/15 font-mono text-xs font-bold text-[#FF4D1A]">
+                        0{item.step}
+                      </span>
+                      <h2 className="font-display text-sm font-bold text-[#F2F0EA] uppercase">
+                        {item.title}
+                      </h2>
                     </div>
+                    <p className="mt-2 text-xs leading-relaxed text-[#7A838E]">{item.body}</p>
                   </li>
                 ))}
               </ol>
 
-              {/* Keyboard Shortcuts Strip */}
               <section
                 aria-label="Keyboard Shortcuts"
-                className="rounded-[2px] border border-[#C9B99B] bg-[#EFE5CE] p-3.5"
+                className="border border-[#242930] bg-[#0A0B0D]/90 p-3.5"
               >
-                <div className="mb-2 font-mono text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-                  Field Workbench Shortcuts
+                <div className="mb-2 font-mono text-[10px] font-bold tracking-widest text-[#7A838E] uppercase">
+                  WORKBENCH HOTKEYS
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {KEYBOARD_SHORTCUTS.map((sc) => (
                     <span
                       key={sc.keys}
-                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-2 py-1 font-mono text-[11px] text-[#2B2118]"
+                      className="inline-flex items-center gap-1.5 border border-[#242930] bg-[#14171C] px-2 py-1 font-mono text-[11px]"
                     >
-                      <kbd className="rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2] px-1 font-semibold text-[#2B2118]">
-                        {sc.keys}
-                      </kbd>
-                      <span className="text-[#4A3C2E]">{sc.label}</span>
+                      <kbd className="font-semibold text-[#E2B753]">{sc.keys}</kbd>
+                      <span className="text-[#7A838E]">{sc.label}</span>
                     </span>
                   ))}
                 </div>
@@ -288,51 +292,51 @@ export function FieldManualModal({
             </div>
           ) : (
             <div className="space-y-4">
-              <p className="text-xs leading-relaxed text-[#4A3C2E] sm:text-sm">
-                Compare telemetry anomalies against these four forensic signatures before stamping
-                your verdict:
+              <p className="text-xs leading-relaxed text-[#7A838E] sm:text-sm">
+                Cross-reference telemetry anomalies against these four forensic signatures before
+                locking your verdict:
               </p>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 {CAUSE_CHEAT_SHEET.map((cause) => (
                   <article
                     key={cause.id}
-                    className="flex flex-col justify-between rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-4"
+                    className="flex flex-col justify-between border border-[#242930] bg-[#0A0B0D]/90 p-4"
                   >
                     <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8CBB0] pb-2">
-                        <h2 className="font-stamp text-sm font-bold text-[#2B2118]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242930] pb-2">
+                        <h2 className="font-display text-sm font-bold text-[#F2F0EA] uppercase">
                           {cause.title}
                         </h2>
-                        <span className="rounded-[2px] border border-[#B5842A] bg-[#F3DFAD] px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#2B2118]">
+                        <span className="border border-[#E2B753]/50 bg-[#E2B753]/12 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#E2B753]">
                           {cause.badge}
                         </span>
                       </div>
 
                       <dl className="space-y-2 text-xs">
                         <div>
-                          <dt className="font-mono text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
+                          <dt className="font-mono text-[10px] tracking-wider text-[#7A838E] uppercase">
                             What happens
                           </dt>
-                          <dd className="mt-0.5 leading-relaxed text-[#4A3C2E]">
+                          <dd className="mt-0.5 leading-relaxed text-[#F2F0EA]/85">
                             {cause.whatHappens}
                           </dd>
                         </div>
 
                         <div>
-                          <dt className="font-mono text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
+                          <dt className="font-mono text-[10px] tracking-wider text-[#7A838E] uppercase">
                             Where to look
                           </dt>
-                          <dd className="mt-0.5 font-mono text-[11px] font-semibold text-[#2B2118]">
+                          <dd className="mt-0.5 font-mono text-[11px] font-semibold text-[#5B8FB9]">
                             {cause.whereToLook}
                           </dd>
                         </div>
 
-                        <div className="rounded-[2px] border-l-2 border-l-[#E4572E] bg-[#EFE5CE] px-2.5 py-1.5">
-                          <dt className="font-mono text-[10px] font-bold tracking-wider text-[#B63C19] uppercase">
+                        <div className="border-l-2 border-l-[#FF4D1A] bg-[#0D0F12] px-2.5 py-1.5">
+                          <dt className="font-mono text-[10px] font-bold tracking-wider text-[#FF4D1A] uppercase">
                             Telltale sign
                           </dt>
-                          <dd className="mt-0.5 font-sans text-xs font-medium leading-snug text-[#2B2118]">
+                          <dd className="mt-0.5 font-sans text-xs font-medium leading-snug text-[#F2F0EA]">
                             {cause.telltaleSign}
                           </dd>
                         </div>
@@ -345,29 +349,31 @@ export function FieldManualModal({
           )}
         </div>
 
-        {/* Manual Footer */}
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C9B99B] bg-[#DFD1B4] px-5 py-3.5 sm:px-6">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#242930] bg-[#0D0F12] px-5 py-3.5 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleResetWalkthroughClick}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#B7A37C] bg-[#EFE5CE] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#4A3C2E] hover:border-[#2B2118] hover:text-[#2B2118]"
+              className="inline-flex items-center gap-1.5 border border-[#242930] bg-[#0A0B0D] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
             >
               <RotateCcw className="h-3 w-3" />
               Replay Guided Walkthrough
             </button>
             {walkthroughResetAck && (
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#3B5937]">
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#3FB950]">
                 <Check className="h-3 w-3" />
-                Guide active on CC-01
+                Active on CC-01
               </span>
             )}
           </div>
 
           <button
             type="button"
-            onClick={onClose}
-            className="inline-flex items-center justify-center rounded-[2px] border border-[#9E3516] bg-[#E4572E] px-5 py-2 font-stamp text-xs font-bold tracking-wider text-[#F2E9D5] uppercase transition-colors hover:bg-[#CF4820]"
+            onClick={() => {
+              playSwitchClick();
+              onClose();
+            }}
+            className="inline-flex items-center justify-center border border-[#FF4D1A] bg-[#FF4D1A] px-5 py-2 font-mono text-xs font-bold tracking-wider text-[#0A0B0D] uppercase transition-colors hover:bg-[#ff6538]"
           >
             Start Investigating
           </button>

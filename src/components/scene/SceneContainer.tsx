@@ -34,11 +34,12 @@ import {
 import { getPanelMeta, getSubsystemMeta } from '../../domain/subsystems';
 import type { CaseData, ComponentId, CrashSitePose } from '../../domain/types';
 import { isWebGLAvailable } from '../../lib/webgl';
+import { AnimatedTopoRadar2D } from './AnimatedTopoRadar2D';
 import type { CameraFocusRequest } from './CameraRig';
 
 const CrashSceneCanvas = lazy(() => import('./CrashSceneCanvas'));
 
-export type SceneViewMode = 'wreckage' | 'replay';
+export type SceneViewMode = 'attract' | 'wreckage' | 'replay';
 export type SceneQualityMode = 'high' | 'low';
 
 interface SceneErrorBoundaryProps {
@@ -94,19 +95,19 @@ function SubsystemSchematic2D({
 }: SubsystemSchematic2DProps) {
   const strokeFor = (id: ComponentId) =>
     selectedSubsystem === id || hoveredSubsystem === id
-      ? '#D9A441'
+      ? '#E2B753'
       : inspectedSubsystems.has(id)
-        ? '#5E7F5A'
-        : '#E4572E';
+        ? '#3FB950'
+        : '#FF4D1A';
 
   const fillFor = (id: ComponentId) =>
     selectedSubsystem === id
-      ? 'rgba(217, 164, 65, 0.28)'
+      ? 'rgba(226, 183, 83, 0.24)'
       : hoveredSubsystem === id
-        ? 'rgba(228, 87, 46, 0.16)'
+        ? 'rgba(255, 77, 26, 0.2)'
         : inspectedSubsystems.has(id)
-          ? 'rgba(94, 127, 90, 0.14)'
-          : '#E8DCC2';
+          ? 'rgba(63, 185, 80, 0.14)'
+          : 'rgba(13, 15, 18, 0.85)';
 
   const interactiveGroupProps = (id: ComponentId, label: string) => ({
     role: 'button' as const,
@@ -125,20 +126,22 @@ function SubsystemSchematic2D({
   });
 
   return (
-    <div className="graph-paper flex h-full flex-col justify-between p-4 text-[#2B2118]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#C9B99B] bg-[#E8DCC2]/95 px-3 py-1.5 text-[11px]">
-        <span className="font-stamp text-[#6B5B4A] uppercase">{reasonLabel}</span>
-        <span className="font-mono text-[#2B2118]">
-          Site: {crashSitePose.environment} · Pose {crashSitePose.rotationDeg.join('°/')}°
+    <div className="relative flex h-full flex-col justify-between overflow-hidden bg-[#0A0B0D] p-4 text-[#F2F0EA]">
+      <AnimatedTopoRadar2D className="absolute inset-0 opacity-65" />
+
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border border-[#242930] bg-[#0D0F12]/85 px-3 py-1.5 font-mono text-[11px] backdrop-blur-md">
+        <span className="text-[#7A838E] uppercase">{reasonLabel}</span>
+        <span className="text-[#E2B753]">
+          SITE: {crashSitePose.environment} · POSE {crashSitePose.rotationDeg.join('°/')}°
         </span>
       </div>
 
-      <div className="flex flex-1 items-center justify-center py-2">
+      <div className="relative z-10 flex flex-1 items-center justify-center py-2">
         <svg
           viewBox="0 0 400 210"
           className="h-52 w-full max-w-[440px]"
           role="img"
-          aria-label="Interactive 2D drone subsystem blueprint schematic"
+          aria-label="Interactive 2D drone subsystem schematic"
         >
           {/* X-Frame Arms & Propellers */}
           <g {...interactiveGroupProps('propellers', 'Propellers & Motors')}>
@@ -180,7 +183,7 @@ function SubsystemSchematic2D({
                   cx={m.x}
                   cy={m.y}
                   r="9"
-                  fill="#F2E9D5"
+                  fill="#0A0B0D"
                   stroke={strokeFor('propellers')}
                   strokeWidth="1.5"
                 />
@@ -188,7 +191,7 @@ function SubsystemSchematic2D({
                   x={m.x}
                   y={m.y + 3}
                   textAnchor="middle"
-                  fill="#2B2118"
+                  fill="#F2F0EA"
                   fontSize="8"
                   fontFamily="IBM Plex Mono, monospace"
                   fontWeight="600"
@@ -206,8 +209,8 @@ function SubsystemSchematic2D({
             width="68"
             height="78"
             rx="2"
-            fill="#E8DCC2"
-            stroke="#6B5B4A"
+            fill="rgba(13, 15, 18, 0.9)"
+            stroke="#242930"
             strokeWidth="1.5"
           />
 
@@ -227,7 +230,7 @@ function SubsystemSchematic2D({
               x="200"
               y="128"
               textAnchor="middle"
-              fill="#2B2118"
+              fill="#F2F0EA"
               fontSize="8"
               fontFamily="IBM Plex Mono, monospace"
               fontWeight="600"
@@ -252,7 +255,7 @@ function SubsystemSchematic2D({
               x="200"
               y="93"
               textAnchor="middle"
-              fill="#2B2118"
+              fill="#F2F0EA"
               fontSize="8"
               fontFamily="IBM Plex Mono, monospace"
               fontWeight="600"
@@ -275,7 +278,7 @@ function SubsystemSchematic2D({
               x="200"
               y="47"
               textAnchor="middle"
-              fill="#2B2118"
+              fill="#F2F0EA"
               fontSize="8"
               fontFamily="IBM Plex Mono, monospace"
               fontWeight="600"
@@ -300,7 +303,7 @@ function SubsystemSchematic2D({
               x="145"
               y="108"
               textAnchor="middle"
-              fill="#2B2118"
+              fill="#F2F0EA"
               fontSize="7.5"
               fontFamily="IBM Plex Mono, monospace"
               fontWeight="600"
@@ -386,19 +389,21 @@ function ReplaySchematic2D({
     `${px(interp.gpsPos[0]).toFixed(1)},${py(interp.gpsPos[1]).toFixed(1)}`,
   ].join(' ');
 
-  const gpsColor = showVerdictMarkers ? '#E4572E' : '#4C6E8A';
+  const gpsColor = showVerdictMarkers ? '#FF4D1A' : '#5B8FB9';
 
   return (
-    <div className="graph-paper flex h-full flex-col justify-between p-4 text-[#2B2118]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#C9B99B] bg-[#E8DCC2]/95 px-3 py-1.5 text-[11px]">
-        <span className="font-stamp text-[#6B5B4A] uppercase">{reasonLabel}</span>
-        <span className="font-mono tabular-nums text-[#2B2118]">
-          t = {currentTimeSec.toFixed(1)}s · Alt {interp.baroAltM.toFixed(1)}m · Res{' '}
+    <div className="relative flex h-full flex-col justify-between overflow-hidden bg-[#0A0B0D] p-4 text-[#F2F0EA]">
+      <AnimatedTopoRadar2D className="absolute inset-0 opacity-45" />
+
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border border-[#242930] bg-[#0D0F12]/85 px-3 py-1.5 font-mono text-[11px] backdrop-blur-md">
+        <span className="text-[#7A838E] uppercase">{reasonLabel}</span>
+        <span className="tabular-nums text-[#E2B753]">
+          t = {currentTimeSec.toFixed(1)}s · ALT {interp.baroAltM.toFixed(1)}m · RES{' '}
           {interp.gpsImuResidualM.toFixed(1)}m
         </span>
       </div>
 
-      <div className="flex flex-1 items-center justify-center py-1">
+      <div className="relative z-10 flex flex-1 items-center justify-center py-1">
         <svg
           viewBox={`0 0 ${w} ${h}`}
           className="h-52 w-full max-w-[440px]"
@@ -410,8 +415,8 @@ function ReplaySchematic2D({
             y={padY}
             width={plotW}
             height={plotH}
-            fill="rgba(232, 220, 194, 0.35)"
-            stroke="#C9B99B"
+            fill="rgba(13, 15, 18, 0.72)"
+            stroke="#242930"
           />
 
           {/* Ghost Paths */}
@@ -427,8 +432,8 @@ function ReplaySchematic2D({
           )}
           <polyline
             fill="none"
-            stroke="#2B2118"
-            strokeOpacity="0.25"
+            stroke="#E2B753"
+            strokeOpacity="0.28"
             strokeWidth="1.5"
             points={truePathAll}
           />
@@ -445,7 +450,7 @@ function ReplaySchematic2D({
           )}
           <polyline
             fill="none"
-            stroke="#2B2118"
+            stroke="#E2B753"
             strokeWidth="2.5"
             points={traversedTruePts}
           />
@@ -457,7 +462,7 @@ function ReplaySchematic2D({
               y1={py(interp.truePos[1])}
               x2={px(interp.gpsPos[0])}
               y2={py(interp.gpsPos[1])}
-              stroke="#E4572E"
+              stroke="#FF4D1A"
               strokeWidth="1.5"
               strokeDasharray="3 2"
             />
@@ -468,14 +473,14 @@ function ReplaySchematic2D({
             const frameAtM = interpolateTelemetryFrame(caseData.frames, m.t);
             const mx = px(frameAtM.truePos[0]);
             const my = py(frameAtM.truePos[1]);
-            const color = m.tone === 'red' ? '#B3261E' : '#B47B1B';
+            const color = m.tone === 'red' ? '#EF4444' : '#FF4D1A';
             return (
               <g
                 key={m.id}
                 onClick={() => onJumpToTime(m.t)}
                 className="cursor-pointer"
               >
-                <circle cx={mx} cy={my} r="5" fill={color} stroke="#F2E9D5" strokeWidth="1.5" />
+                <circle cx={mx} cy={my} r="5" fill={color} stroke="#0A0B0D" strokeWidth="1.5" />
                 <text
                   x={mx + 7}
                   y={my + (m.kind === 'peak' ? -6 : 3)}
@@ -497,7 +502,7 @@ function ReplaySchematic2D({
               cy={py(interp.gpsPos[1])}
               r="4"
               fill={gpsColor}
-              stroke="#F2E9D5"
+              stroke="#0A0B0D"
               strokeWidth="1"
             />
           )}
@@ -507,8 +512,8 @@ function ReplaySchematic2D({
             cx={px(interp.truePos[0])}
             cy={py(interp.truePos[1])}
             r="5.5"
-            fill="#D9A441"
-            stroke="#2B2118"
+            fill="#E2B753"
+            stroke="#F2F0EA"
             strokeWidth="1.5"
           />
         </svg>
@@ -520,6 +525,7 @@ function ReplaySchematic2D({
 interface SceneContainerProps {
   caseData: CaseData;
   sceneMode: SceneViewMode;
+  previewIndex?: number;
   onSceneModeChange?: (mode: SceneViewMode) => void;
   lockedReplayMode?: boolean;
   headless?: boolean;
@@ -543,6 +549,7 @@ interface SceneContainerProps {
   onForce2DOnlyChange?: (val: boolean) => void;
   onHoverSubsystemChange?: (id: ComponentId | null) => void;
   onWebGLStatusChange?: (status: { show2D: boolean }) => void;
+  onYawChange?: (yawDeg: number) => void;
   onSelectSubsystem: (id: ComponentId) => void;
   onJumpToTime: (t: number) => void;
 }
@@ -550,6 +557,7 @@ interface SceneContainerProps {
 export function SceneContainer({
   caseData,
   sceneMode,
+  previewIndex = 0,
   onSceneModeChange,
   lockedReplayMode = false,
   headless = false,
@@ -573,6 +581,7 @@ export function SceneContainer({
   onForce2DOnlyChange,
   onHoverSubsystemChange,
   onWebGLStatusChange,
+  onYawChange,
   onSelectSubsystem,
   onJumpToTime,
 }: SceneContainerProps) {
@@ -677,10 +686,13 @@ export function SceneContainer({
     [projection],
   );
 
-  // Reset camera cleanly when switching cases or modes
+  // Reset camera smoothly when entering wreckage or replay (avoid snapping during attract hover)
   useEffect(() => {
     handleHoverSubsystem(null);
     updateFollowDrone(false);
+    if (sceneMode === 'attract') {
+      return;
+    }
     setFocusRequest((prev) => ({
       seq: prev.seq + 1,
       preset: sceneMode === 'replay' ? replayOverviewPreset : OVERVIEW_CAMERA_PRESET,
@@ -702,6 +714,9 @@ export function SceneContainer({
 
   const handleResetCamera = useCallback(() => {
     updateFollowDrone(false);
+    if (sceneMode === 'attract') {
+      return;
+    }
     setFocusRequest((prev) => ({
       seq: prev.seq + 1,
       preset: sceneMode === 'replay' ? replayOverviewPreset : OVERVIEW_CAMERA_PRESET,
@@ -720,8 +735,24 @@ export function SceneContainer({
     onWebGLStatusChange?.({ show2D });
   }, [show2D, onWebGLStatusChange]);
 
-  // Keyboard shortcuts X (X-Ray) and R (Reset Camera)
+  // Gentle 2D compass drift when WebGL is disabled so Heading Tape remains alive
   useEffect(() => {
+    if (!show2D || !onYawChange) {
+      return;
+    }
+    let deg = 0;
+    const id = window.setInterval(() => {
+      deg = (deg + 0.35) % 360;
+      onYawChange(deg);
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [show2D, onYawChange]);
+
+  // Keyboard shortcuts X (X-Ray) and R (Reset Camera) when in active inspection
+  useEffect(() => {
+    if (sceneMode === 'attract') {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
@@ -755,12 +786,12 @@ export function SceneContainer({
   const mappedPanel = activeMeta ? getPanelMeta(activeMeta.defaultPanel) : null;
 
   const fallbackReason = force2DOnly
-    ? '2D Blueprint Mode'
+    ? '2D RADAR MODE'
     : contextLost
-      ? 'WebGL context lost — 2D Fallback'
+      ? 'WEBGL CONTEXT LOST — 2D RADAR'
       : renderError
-        ? '3D renderer unavailable — 2D Fallback'
-        : 'WebGL unavailable — 2D Fallback';
+        ? '3D RENDERER UNAVAILABLE — 2D RADAR'
+        : 'WEBGL UNAVAILABLE — 2D RADAR';
 
   const fallbackNode =
     sceneMode === 'replay' ? (
@@ -769,23 +800,27 @@ export function SceneContainer({
         currentTimeSec={currentTimeSec}
         showGpsTrack={showGpsTrack}
         showVerdictMarkers={showVerdictMarkers}
-        reasonLabel={`${fallbackReason} · Flight Replay`}
+        reasonLabel={`${fallbackReason} · FLIGHT REPLAY`}
         onJumpToTime={onJumpToTime}
       />
+    ) : sceneMode === 'attract' ? (
+      <div className="relative h-full w-full overflow-hidden bg-[#0A0B0D]">
+        <AnimatedTopoRadar2D />
+      </div>
     ) : (
       <SubsystemSchematic2D
         crashSitePose={caseData.crashSitePose}
         selectedSubsystem={selectedSubsystem}
         hoveredSubsystem={hoveredSubsystem}
         inspectedSubsystems={inspectedSubsystems}
-        reasonLabel={`${fallbackReason} · Click any subsystem to inspect`}
+        reasonLabel={`${fallbackReason} · SELECT SUBSYSTEM`}
         onSelectSubsystem={onSelectSubsystem}
         onHoverSubsystem={handleHoverSubsystem}
       />
     );
 
   const viewportBody = (
-    <div className={`relative w-full bg-[#1A1612] ${headless ? 'h-full' : heightClass}`}>
+    <div className={`relative w-full bg-[#0A0B0D] ${headless ? 'h-full' : heightClass}`}>
       {show2D ? (
         fallbackNode
       ) : (
@@ -795,14 +830,18 @@ export function SceneContainer({
         >
           <Suspense
             fallback={
-              <div className="flex h-full items-center justify-center bg-[#1A1612] font-stamp text-xs tracking-wider text-[#E8DCC2]">
-                OPENING CRASH SITE DOSSIER SCENE...
+              <div className="relative h-full w-full overflow-hidden bg-[#0A0B0D]">
+                <AnimatedTopoRadar2D />
+                <div className="pointer-events-none absolute right-4 bottom-4 border border-[#242930] bg-[#0D0F12]/80 px-2.5 py-1 font-mono text-[10px] tracking-wider text-[#7A838E] uppercase backdrop-blur-md">
+                  INITIALIZING 3D RECON OPTICS...
+                </div>
               </div>
             }
           >
             <CrashSceneCanvas
               caseData={caseData}
               sceneMode={sceneMode}
+              previewIndex={previewIndex}
               currentTimeSec={currentTimeSec}
               showGpsTrack={showGpsTrack}
               followDrone={followDrone}
@@ -816,62 +855,55 @@ export function SceneContainer({
               onSelectSubsystem={onSelectSubsystem}
               onHoverSubsystem={handleHoverSubsystem}
               onJumpToTime={onJumpToTime}
+              onYawChange={onYawChange}
               onContextLost={() => setContextLost(true)}
             />
           </Suspense>
 
-          {/* Warm Golden-Hour / Forensic Dusk CSS Vignette */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse at center, transparent 58%, rgba(18, 14, 10, 0.58) 100%)',
-            }}
-          />
-
-          {/* Compact embedded HUD when not in headless full-screen workspace */}
           {!headless && (
-            <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-[2px] border border-[#C9B99B]/40 bg-[#1A1612]/90 px-2.5 py-1 text-[11px] text-[#E8DCC2] backdrop-blur-xs">
-                {sceneMode === 'replay' ? (
-                  <span className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1.5 text-[#D9A441]">
-                      <span className="h-2 w-2 rounded-full bg-[#D9A441]" />
-                      True IMU
-                    </span>
-                    {showGpsTrack && (
-                      <span
-                        className={`inline-flex items-center gap-1.5 ${
-                          showVerdictMarkers ? 'text-[#E4572E]' : 'text-[#89A8C4]'
-                        }`}
-                      >
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            showVerdictMarkers ? 'bg-[#E4572E]' : 'bg-[#4C6E8A]'
-                          }`}
-                        />
-                        GPS Track
+            <>
+              <div aria-hidden="true" className="recon-vignette pointer-events-none absolute inset-0" />
+              <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="hw-glass rounded-[2px] border px-2.5 py-1 font-mono text-[11px] text-[#F2F0EA]">
+                  {sceneMode === 'replay' ? (
+                    <span className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 text-[#E2B753]">
+                        <span className="h-2 w-2 bg-[#E2B753]" />
+                        TRUE IMU
                       </span>
-                    )}
-                  </span>
-                ) : activeMeta && mappedPanel ? (
-                  <>
-                    <span className="text-[#D9A441]">{activeMeta.name}</span> →{' '}
-                    {mappedPanel.shortLabel}
-                  </>
-                ) : (
-                  <>Click any drone part to inspect · Drag to orbit · Scroll to zoom</>
-                )}
-              </span>
-              <span className="rounded-[2px] border border-[#C9B99B]/40 bg-[#1A1612]/90 px-2 py-1 font-mono text-[10px] tabular-nums text-[#E8DCC2]/85 backdrop-blur-xs">
-                {sceneMode === 'replay'
-                  ? `t = ${currentTimeSec.toFixed(1)}s · ${followDrone ? 'FOLLOW' : 'OVERVIEW'}`
-                  : xrayMode
-                    ? 'X-RAY ON'
-                    : 'HULL OPAQUE'}
-              </span>
-            </div>
+                      {showGpsTrack && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 ${
+                            showVerdictMarkers ? 'text-[#FF4D1A]' : 'text-[#5B8FB9]'
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 ${
+                              showVerdictMarkers ? 'bg-[#FF4D1A]' : 'bg-[#5B8FB9]'
+                            }`}
+                          />
+                          GPS TRACK
+                        </span>
+                      )}
+                    </span>
+                  ) : activeMeta && mappedPanel ? (
+                    <>
+                      <span className="text-[#E2B753]">{activeMeta.name}</span> →{' '}
+                      {mappedPanel.shortLabel}
+                    </>
+                  ) : (
+                    <>CLICK PART TO INSPECT · DRAG TO ORBIT</>
+                  )}
+                </span>
+                <span className="hw-glass rounded-[2px] border px-2 py-1 font-mono text-[10px] tabular-nums text-[#7A838E]">
+                  {sceneMode === 'replay'
+                    ? `t = ${currentTimeSec.toFixed(1)}s · ${followDrone ? 'FOLLOW' : 'OVERVIEW'}`
+                    : xrayMode
+                      ? 'X-RAY ON'
+                      : 'HULL OPAQUE'}
+                </span>
+              </div>
+            </>
           )}
         </SceneErrorBoundary>
       )}
@@ -881,8 +913,14 @@ export function SceneContainer({
   if (headless) {
     return (
       <div
-        aria-label={sceneMode === 'replay' ? '3D Flight Replay Viewport' : '3D Wreckage Inspection Viewport'}
-        className="relative h-full w-full overflow-hidden bg-[#1A1612]"
+        aria-label={
+          sceneMode === 'replay'
+            ? '3D Flight Replay Viewport'
+            : sceneMode === 'attract'
+              ? 'Live Crash Site Recon Backdrop'
+              : '3D Wreckage Inspection Viewport'
+        }
+        className="relative h-full w-full overflow-hidden bg-[#0A0B0D]"
       >
         {viewportBody}
       </div>
@@ -892,56 +930,56 @@ export function SceneContainer({
   return (
     <section
       aria-label={sceneMode === 'replay' ? '3D Flight Replay Viewport' : '3D Wreckage Inspection Viewport'}
-      className="overflow-hidden rounded-[2px] border border-[#C9B99B]/40 bg-[#1A1612]"
+      className="overflow-hidden rounded-[2px] border border-[#242930] bg-[#0D0F12]"
     >
-      {/* Compact Toolbar for Embedded Scene (e.g. ResultScreen) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9B99B]/25 bg-[#231D17] px-3 py-2">
+      {/* Compact Industrial Hardware Toolbar for Embedded Scene (ResultScreen) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242930] bg-[#0D0F12] px-3 py-2 font-mono">
         <div className="flex flex-wrap items-center gap-2">
           {!lockedReplayMode && onSceneModeChange ? (
             <div
               role="group"
               aria-label="3D Viewport Mode"
-              className="inline-flex rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] p-0.5"
+              className="inline-flex border border-[#242930] bg-[#0A0B0D] p-0.5"
             >
               <button
                 type="button"
                 onClick={() => onSceneModeChange('wreckage')}
                 aria-pressed={sceneMode === 'wreckage'}
-                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium transition-colors ${
                   sceneMode === 'wreckage'
-                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
-                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
+                    ? 'bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                    : 'text-[#7A838E] hover:text-[#F2F0EA]'
                 }`}
               >
                 <Box className="h-3 w-3" />
-                Crash Site
+                WRECK
               </button>
               <button
                 type="button"
                 onClick={() => onSceneModeChange('replay')}
                 aria-pressed={sceneMode === 'replay'}
-                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium transition-colors ${
                   sceneMode === 'replay'
-                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
-                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
+                    ? 'bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                    : 'text-[#7A838E] hover:text-[#F2F0EA]'
                 }`}
               >
                 <Route className="h-3 w-3" />
-                Reconstruct Flight
+                REPLAY
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-1.5">
-              <Route className="h-4 w-4 text-[#D9A441]" />
-              <h2 className="font-stamp text-xs tracking-wider text-[#E8DCC2] uppercase">
-                3D Flight Reconstruction
+              <Route className="h-3.5 w-3.5 text-[#E2B753]" />
+              <h2 className="text-[11px] font-semibold tracking-wider text-[#F2F0EA] uppercase">
+                3D FLIGHT RECONSTRUCTION
               </h2>
             </div>
           )}
 
           {sceneMode === 'wreckage' && activeMeta && mappedPanel && (
-            <span className="hidden rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] px-2 py-0.5 text-[11px] text-[#D9A441] sm:inline-flex">
-              {hoveredSubsystem ? 'Hover' : 'Focused'}: {activeMeta.name} → {mappedPanel.shortLabel}
+            <span className="hidden border border-[#242930] bg-[#0A0B0D] px-2 py-0.5 text-[11px] text-[#E2B753] sm:inline-flex">
+              {activeMeta.shortName} → {mappedPanel.shortLabel}
             </span>
           )}
         </div>
@@ -954,14 +992,14 @@ export function SceneContainer({
               onClick={() => updateXrayMode((prev) => !prev)}
               aria-pressed={xrayMode}
               title="Toggle X-Ray chassis transparency (Shortcut: X)"
-              className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-medium transition-colors ${
                 xrayMode && !show2D
-                  ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
-                  : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2]'
+                  ? 'border-[#E2B753] bg-[#E2B753]/15 text-[#E2B753]'
+                  : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:border-[#7A838E] hover:text-[#F2F0EA]'
               } disabled:cursor-not-allowed disabled:opacity-45`}
             >
               <Eye className="h-3 w-3" />
-              X-Ray (X)
+              X-RAY
             </button>
           ) : (
             <>
@@ -970,28 +1008,28 @@ export function SceneContainer({
                 disabled={collapsed}
                 onClick={() => updateShowGpsTrack((prev) => !prev)}
                 aria-pressed={showGpsTrack}
-                className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-medium ${
                   showGpsTrack
-                    ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
-                    : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
+                    ? 'border-[#5B8FB9] bg-[#5B8FB9]/20 text-[#F2F0EA]'
+                    : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
                 } disabled:opacity-45`}
               >
                 <Navigation className="h-3 w-3" />
-                GPS Track
+                GPS TRACK
               </button>
               <button
                 type="button"
                 disabled={show2D || collapsed}
                 onClick={() => updateFollowDrone((prev) => !prev)}
                 aria-pressed={followDrone}
-                className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-medium ${
                   followDrone && !show2D
-                    ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
-                    : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
+                    ? 'border-[#E2B753] bg-[#E2B753]/15 text-[#E2B753]'
+                    : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
                 } disabled:cursor-not-allowed disabled:opacity-45`}
               >
                 <Crosshair className="h-3 w-3" />
-                Follow
+                FOLLOW
               </button>
             </>
           )}
@@ -999,19 +1037,16 @@ export function SceneContainer({
           <button
             type="button"
             disabled={show2D || collapsed}
-            onClick={() =>
-              updateQualityMode((prev) => (prev === 'high' ? 'low' : 'high'))
-            }
+            onClick={() => updateQualityMode((prev) => (prev === 'high' ? 'low' : 'high'))}
             aria-pressed={qualityMode === 'high'}
-            title="Toggle dynamic 3D shadows and resolution"
-            className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-medium ${
               qualityMode === 'high' && !show2D
-                ? 'border-[#D9A441]/60 bg-[#D9A441]/10 text-[#E8DCC2]'
-                : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
+                ? 'border-[#242930] bg-[#14171C] text-[#F2F0EA]'
+                : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E]'
             } disabled:cursor-not-allowed disabled:opacity-45`}
           >
             <Sun className="h-3 w-3" />
-            Shadows: {qualityMode === 'high' ? 'High' : 'Low'}
+            {qualityMode === 'high' ? 'HIGH' : 'LOW'}
           </button>
 
           <button
@@ -1019,24 +1054,24 @@ export function SceneContainer({
             disabled={show2D || collapsed}
             onClick={handleResetCamera}
             title="Reset 3D camera overview (Shortcut: R)"
-            className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] px-2 py-1 text-[11px] font-medium text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-[11px] font-medium text-[#7A838E] hover:border-[#7A838E] hover:text-[#F2F0EA] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <RotateCcw className="h-3 w-3" />
-            Reset (R)
+            RESET
           </button>
 
           <button
             type="button"
             onClick={() => updateForce2DOnly((prev) => !prev)}
             aria-pressed={force2DOnly}
-            className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-medium ${
               force2DOnly
-                ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
-                : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2]'
+                ? 'border-[#FF4D1A] bg-[#FF4D1A]/15 text-[#FF4D1A]'
+                : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
             }`}
           >
             <Layers className="h-3 w-3" />
-            {force2DOnly ? '3D View' : '2D Only'}
+            {force2DOnly ? '3D' : '2D'}
           </button>
 
           {!lockedReplayMode && (
@@ -1045,17 +1080,17 @@ export function SceneContainer({
               onClick={() => setCollapsed((prev) => !prev)}
               aria-expanded={!collapsed}
               aria-label={collapsed ? 'Expand crash viewport' : 'Collapse crash viewport'}
-              className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] px-2 py-1 text-[11px] text-[#C9B99B] hover:text-[#E8DCC2]"
+              className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-[11px] text-[#7A838E] hover:text-[#F2F0EA]"
             >
               {collapsed ? (
                 <>
                   <ChevronDown className="h-3.5 w-3.5" />
-                  Show
+                  SHOW
                 </>
               ) : (
                 <>
                   <ChevronUp className="h-3.5 w-3.5" />
-                  Hide
+                  HIDE
                 </>
               )}
             </button>

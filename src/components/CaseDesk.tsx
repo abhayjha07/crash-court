@@ -1,341 +1,350 @@
-import { useId, useState } from 'react';
-import { ArrowRight, Clock, Dices, MapPin } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { ArrowRight, BookOpen, Check, ChevronRight, Dices, Volume2, VolumeX } from 'lucide-react';
 import { MAX_SEED, MIN_SEED, normalizeCaseSeed } from '../domain/caseGenerator';
 import type { CaseData, CaseProgressRecord, Difficulty } from '../domain/types';
+import { playHoverTick, playSwitchClick } from '../lib/soundFx';
 import { CopyCaseLinkButton } from './CopyCaseLinkButton';
+import { SignalScopeCanvas } from './SignalScopeCanvas';
 
 interface CaseDeskProps {
   cases: readonly CaseData[];
   progressByCase: Readonly<Record<string, CaseProgressRecord>>;
+  previewIndex: number;
+  audioEnabled: boolean;
+  onToggleAudio: () => void;
+  onPreviewCase: (caseData: CaseData | null, index: number) => void;
   onSelectCase: (caseId: string) => void;
   onGenerateCase: (seed: number, difficulty: Difficulty) => void;
+  onOpenManual: () => void;
 }
 
 const DIFFICULTY_OPTIONS: ReadonlyArray<{
   id: Difficulty;
+  short: string;
   label: string;
   description: string;
 }> = [
   {
     id: 'easy',
+    short: 'E',
     label: 'Easy',
     description: 'Clear primary fault signatures with zero misleading noise.',
   },
   {
     id: 'medium',
-    label: 'Medium',
-    description: 'Adds realistic background flight noise (gusts, voltage sag).',
+    short: 'M',
+    label: 'Med',
+    description: 'Adds realistic flight background noise (gusts, voltage sag).',
   },
   {
     id: 'hard',
+    short: 'H',
     label: 'Hard',
     description: 'Misleading benign red herrings requiring cross-panel verification.',
   },
 ];
 
-const FOLDER_ROTATIONS = [
-  '-rotate-[0.6deg]',
-  'rotate-[0.5deg]',
-  '-rotate-[0.4deg]',
-  'rotate-[0.6deg]',
-] as const;
-
-function PaperclipCluster({ difficulty }: { difficulty: Difficulty }) {
-  const count = difficulty === 'easy' ? 1 : difficulty === 'medium' ? 2 : 3;
-  const label = difficulty.toUpperCase();
-
-  return (
-    <div className="flex items-center gap-1.5">
-      <div className="flex -space-x-1" aria-hidden="true">
-        {Array.from({ length: count }).map((_, idx) => (
-          <svg
-            key={idx}
-            viewBox="0 0 18 30"
-            className="h-6 w-3.5 text-[#5E5245] drop-shadow-xs"
-            fill="none"
-          >
-            <path
-              d="M5 9V21C5 23.7614 7.23858 26 10 26C12.7614 26 15 23.7614 15 21V7C15 4.79086 13.2091 3 11 3C8.79086 3 7 4.79086 7 7V19C7 20.6569 8.34315 22 10 22C11.6569 22 13 20.6569 13 19V9"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-            />
-          </svg>
-        ))}
-      </div>
-      <span className="font-mono text-[10px] font-semibold tracking-wider text-[#6B5B4A]">
-        {label}
-      </span>
-    </div>
-  );
+function shortDiffLabel(diff: Difficulty): string {
+  return diff === 'easy' ? 'EASY' : diff === 'medium' ? 'MED' : 'HARD';
 }
 
 export function CaseDesk({
   cases,
   progressByCase,
+  previewIndex,
+  audioEnabled,
+  onToggleAudio,
+  onPreviewCase,
   onSelectCase,
   onGenerateCase,
+  onOpenManual,
 }: CaseDeskProps) {
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [seedInput, setSeedInput] = useState<string>('4821');
+  const [proceduralExpanded, setProceduralExpanded] = useState(false);
+  const lastHoveredRowRef = useRef<number>(-1);
   const seedFieldId = useId();
 
-  const solvedCount = cases.filter((c) => progressByCase[c.id]?.solved).length;
   const parsedSeed = normalizeCaseSeed(Number(seedInput));
   const selectedDiffMeta =
     DIFFICULTY_OPTIONS.find((d) => d.id === difficulty) ?? DIFFICULTY_OPTIONS[1]!;
 
+  const activePreviewCase =
+    previewIndex < cases.length ? cases[previewIndex] : null;
+
+  const handleRowHover = (targetCase: CaseData | null, idx: number) => {
+    if (lastHoveredRowRef.current !== idx) {
+      lastHoveredRowRef.current = idx;
+      playHoverTick();
+      onPreviewCase(targetCase, idx);
+    }
+  };
+
   const handleRandomizeSeed = () => {
+    playSwitchClick();
     const nextSeed = Math.floor(Math.random() * MAX_SEED) + MIN_SEED;
     setSeedInput(String(nextSeed));
   };
 
   const handleGenerateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    playSwitchClick();
     onGenerateCase(parsedSeed, difficulty);
   };
 
   return (
-    <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
-      {/* Desk Header */}
-      <header className="flex flex-col justify-between gap-4 border-b border-[#3A3026] pb-6 md:flex-row md:items-end">
-        <div className="space-y-2">
-          <p className="font-mono text-[11px] font-semibold tracking-widest text-[#D9A441] uppercase">
-            UAS Crash Investigation Desk
-          </p>
-          <h1 className="font-stamp text-3xl tracking-wide text-[#E8DCC2] sm:text-4xl">
-            ACTIVE FIELD DOSSIERS
+    <main className="pointer-events-none relative z-20 flex min-h-screen flex-col justify-between px-5 pt-14 pb-5 sm:px-10 sm:pt-12 sm:pb-6">
+      {/* Left-Third Minimalist Recon Game Menu */}
+      <div className="pointer-events-auto my-auto w-full max-w-[440px] py-4">
+        <header className="mb-6 space-y-1">
+          <h1 className="font-display text-4xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-5xl">
+            CRASH COURT
           </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-[#C9B99B]">
-            Inspect the wreckage. Verify the black-box data. File your official cause.
+          <p className="font-mono text-[11px] tracking-widest text-[#7A838E] uppercase">
+            UAV FORENSIC RECONSTRUCTION · SYNTHETIC SIM
           </p>
-        </div>
+        </header>
 
-        <div className="inline-flex shrink-0 items-center gap-2.5 self-start rounded-[2px] border border-[#C9B99B]/40 bg-[#231D17] px-3.5 py-2 font-mono text-xs tabular-nums text-[#E8DCC2] md:self-auto">
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-[#D9A441]"
-          />
-          <span>
-            {solvedCount} / {cases.length} DOSSIERS CLOSED
-          </span>
-        </div>
-      </header>
-
-      {/* 4 Handcrafted Manila Folders */}
-      <section aria-labelledby="case-dossiers-heading" className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="case-dossiers-heading"
-            className="font-mono text-xs font-semibold tracking-widest text-[#C9B99B] uppercase"
-          >
-            Assigned Case Files ({cases.length})
-          </h2>
-          <span className="font-mono text-[11px] text-[#C9B99B]/75">
-            Select a folder to review the incident briefing
-          </span>
-        </div>
-
-        <div className="grid gap-x-5 gap-y-8 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Clean Hairline-Separated Case List */}
+        <nav aria-label="Crash investigation scenarios" className="divide-y divide-[#242930]/85 border-y border-[#242930]/85 bg-[#0D0F12]/55 backdrop-blur-xs">
           {cases.map((c, index) => {
             const progress = progressByCase[c.id];
-            const tiltClass = FOLDER_ROTATIONS[index % FOLDER_ROTATIONS.length];
+            const isActive = previewIndex === index && !proceduralExpanded;
+            const num = String(index + 1).padStart(2, '0');
+            const displayTitle = c.title.replace(/^Case\s*\d+\s*:\s*/i, '').toUpperCase();
 
             return (
-              <div key={c.id} className="relative pt-6">
-                {/* Protruding Top-Left Manila Folder Tab */}
-                <div
+              <button
+                key={c.id}
+                type="button"
+                onMouseEnter={() => handleRowHover(c, index)}
+                onFocus={() => handleRowHover(c, index)}
+                onClick={() => {
+                  playSwitchClick();
+                  onSelectCase(c.id);
+                }}
+                className={`group relative flex w-full items-center justify-between gap-3 py-3 pr-3 pl-4 text-left transition-colors ${
+                  isActive ? 'bg-[#14171C]/75' : 'hover:bg-[#14171C]/65'
+                }`}
+              >
+                {/* Sliding International Hardware Orange Accent Bar */}
+                <span
                   aria-hidden="true"
-                  className={`absolute top-0 left-3 z-0 rounded-t-[2px] border border-b-0 border-[#C9B99B] bg-[#DFD1B4] px-3 py-1 font-stamp text-xs font-bold tracking-wider text-[#2B2118] transition-transform duration-200 ${tiltClass}`}
-                >
-                  {c.code}
-                </div>
+                  className={`absolute inset-y-0 left-0 w-[3px] transition-all duration-150 ${
+                    isActive
+                      ? 'bg-[#FF4D1A] opacity-100'
+                      : 'bg-[#FF4D1A] opacity-0 group-hover:opacity-100'
+                  }`}
+                />
 
-                <article
-                  className={`paper-surface relative z-10 flex h-full flex-col justify-between rounded-[2px] border border-[#C9B99B] p-5 shadow-xl transition-transform duration-200 hover:rotate-0 focus-within:rotate-0 motion-reduce:rotate-0 ${tiltClass}`}
-                >
-                  {/* Top Edge: Paperclip Difficulty + Rubber Stamp */}
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2 border-b border-[#D8CBB0] pb-2.5">
-                      <span className="font-mono text-[10px] font-semibold tracking-wider text-[#6B5B4A] uppercase">
-                        FILE {c.code}
-                      </span>
-                      <PaperclipCluster difficulty={c.difficulty} />
-                    </div>
+                <span className="flex min-w-0 items-baseline gap-2.5 font-mono">
+                  <span className="text-xs font-semibold tabular-nums text-[#7A838E]">
+                    {num}
+                  </span>
+                  <span className="truncate font-display text-sm font-semibold tracking-wide text-[#F2F0EA] group-hover:text-white">
+                    {displayTitle}
+                  </span>
+                  <span className="text-[10px] font-medium text-[#7A838E]">
+                    · {shortDiffLabel(c.difficulty)}
+                  </span>
+                </span>
 
-                    {c.code === 'CC-01' && !progress?.solved && (
-                      <div>
-                        <span className="inline-block rounded-[2px] border border-[#9F6F1B] bg-[#D9A441] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#2B2118] uppercase">
-                          RECOMMENDED FIRST CASE · GUIDED
-                        </span>
-                      </div>
-                    )}
-
-                    {progress && (
-                      <div className="pt-0.5">
-                        {progress.solved ? (
-                          <div className="inline-block -rotate-2 rounded-[2px] border-2 border-[#5E7F5A] bg-[#5E7F5A]/10 px-2 py-0.5 font-stamp text-[11px] font-bold tracking-wider text-[#3B5937] uppercase">
-                            CASE CLOSED · RANK {progress.bestRank} · {progress.bestScore}/100
-                          </div>
-                        ) : (
-                          <div className="inline-block -rotate-1 rounded-[2px] border-2 border-[#E4572E] bg-[#E4572E]/10 px-2 py-0.5 font-stamp text-[11px] font-bold tracking-wider text-[#B63C19] uppercase">
-                            OPEN · {progress.bestScore}/100
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    <div>
-                      <h3 className="font-stamp text-lg leading-snug text-[#2B2118]">
-                        {c.title}
-                      </h3>
-                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#4A3C2E]">
-                        {c.missionSummary}
-                      </p>
-                    </div>
-
-                    <dl className="space-y-1.5 border-t border-[#D8CBB0] pt-3 font-mono text-[11px] text-[#6B5B4A]">
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#B3261E]" />
-                        <dd className="truncate text-[#2B2118]">{c.location}</dd>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-3.5 w-3.5 shrink-0 text-[#6B5B4A]" />
-                        <dd className="tabular-nums text-[#2B2118]">
-                          Flight: {c.flightDurationSec.toFixed(1)}s
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectCase(c.id)}
-                    className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-[2px] border border-[#2B2118] bg-[#2B2118] px-3 py-2 font-mono text-xs font-semibold tracking-wider text-[#E8DCC2] uppercase transition-colors hover:border-[#E4572E] hover:bg-[#E4572E] hover:text-[#F2E9D5]"
-                  >
-                    Open Dossier
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </article>
-              </div>
+                <span className="flex shrink-0 items-center gap-2 font-mono text-[10px]">
+                  {progress?.solved ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#3FB950]">
+                      <Check className="h-3 w-3" />
+                      SOLVED · {progress.bestRank}
+                    </span>
+                  ) : c.code === 'CC-01' ? (
+                    <span className="font-semibold tracking-wider text-[#FF4D1A]">
+                      START HERE
+                    </span>
+                  ) : progress ? (
+                    <span className="tabular-nums text-[#E2B753]">
+                      {progress.bestScore}%
+                    </span>
+                  ) : null}
+                  <ChevronRight className="h-3.5 w-3.5 text-[#7A838E] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FF4D1A]" />
+                </span>
+              </button>
             );
           })}
-        </div>
-      </section>
 
-      {/* Distinct Darker Kraft/Brass "RANDOM CASE FILE" Folder */}
-      <section aria-labelledby="procedural-generator-heading" className="relative pt-6">
-        <div
-          aria-hidden="true"
-          className="absolute top-0 left-4 z-0 rounded-t-[2px] border border-b-0 border-[#9F6F1B] bg-[#D9A441] px-3.5 py-1 font-mono text-[11px] font-bold tracking-wider text-[#2B2118] uppercase"
-        >
-          PROCEDURAL FILE · UNLIMITED
-        </div>
+          {/* 05 Procedural Case Generator Toggle Row */}
+          <div>
+            <button
+              type="button"
+              aria-expanded={proceduralExpanded}
+              onMouseEnter={() => handleRowHover(null, 4)}
+              onFocus={() => handleRowHover(null, 4)}
+              onClick={() => {
+                playSwitchClick();
+                setProceduralExpanded((prev) => !prev);
+                onPreviewCase(null, 4);
+              }}
+              className={`group relative flex w-full items-center justify-between gap-3 py-3 pr-3 pl-4 text-left transition-colors ${
+                proceduralExpanded || previewIndex === 4
+                  ? 'bg-[#14171C]/75'
+                  : 'hover:bg-[#14171C]/65'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-0 left-0 w-[3px] transition-all duration-150 ${
+                  proceduralExpanded || previewIndex === 4
+                    ? 'bg-[#E2B753] opacity-100'
+                    : 'bg-[#E2B753] opacity-0 group-hover:opacity-100'
+                }`}
+              />
 
-        <form
-          onSubmit={handleGenerateSubmit}
-          className="relative z-10 rounded-[2px] border-2 border-[#B5842A] bg-[#DFCFAF] p-6 text-[#2B2118] shadow-2xl"
-        >
-          <div className="flex flex-col justify-between gap-4 border-b border-[#B7A37C] pb-4 sm:flex-row sm:items-center">
-            <div className="space-y-1">
-              <span className="font-mono text-[10px] font-bold tracking-widest text-[#6B5B4A] uppercase">
-                Seeded Synthetic Incident Generator
+              <span className="flex items-baseline gap-2.5 font-mono">
+                <span className="text-xs font-semibold tabular-nums text-[#7A838E]">05</span>
+                <span className="font-display text-sm font-semibold tracking-wide text-[#F2F0EA]">
+                  PROCEDURAL CASE
+                </span>
+                <span className="text-[10px] font-medium text-[#E2B753]">· SEEDED</span>
               </span>
-              <h2
-                id="procedural-generator-heading"
-                className="font-stamp text-xl tracking-wide text-[#2B2118]"
-              >
-                RANDOM CASE FILE
-              </h2>
-              <p className="text-xs text-[#4A3C2E]">
-                Reproduce any deterministic incident cleanly via URL parameters (
-                <code className="font-mono text-[#2B2118]">?seed=&amp;diff=</code>).
-              </p>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <CopyCaseLinkButton seed={parsedSeed} difficulty={difficulty} />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-[2px] border border-[#9E3516] bg-[#E4572E] px-4 py-2 font-mono text-xs font-bold tracking-wider text-[#F2E9D5] uppercase transition-colors hover:bg-[#CF4820]"
-              >
-                Generate &amp; Open Case
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
+              <ChevronRight
+                className={`h-3.5 w-3.5 text-[#7A838E] transition-transform ${
+                  proceduralExpanded ? 'rotate-90 text-[#E2B753]' : 'group-hover:text-[#E2B753]'
+                }`}
+              />
+            </button>
 
-          <div className="mt-5 grid gap-6 md:grid-cols-2">
-            {/* Difficulty Selector */}
-            <div className="space-y-2">
-              <span className="block font-mono text-[11px] font-bold tracking-wider text-[#4A3C2E] uppercase">
-                Difficulty Profile
-              </span>
-              <div role="group" aria-label="Case difficulty" className="flex flex-wrap gap-2">
-                {DIFFICULTY_OPTIONS.map((opt) => {
-                  const active = difficulty === opt.id;
-                  return (
+            {/* Compact Inline Hardware Strip when 05 is Expanded */}
+            {proceduralExpanded && (
+              <form
+                onSubmit={handleGenerateSubmit}
+                className="space-y-3 border-t border-[#242930] bg-[#0D0F12]/90 p-3.5 font-mono backdrop-blur-md"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div role="group" aria-label="Procedural case difficulty" className="flex gap-1">
+                    {DIFFICULTY_OPTIONS.map((opt) => {
+                      const active = difficulty === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            playSwitchClick();
+                            setDifficulty(opt.id);
+                          }}
+                          aria-pressed={active}
+                          className={`border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            active
+                              ? 'border-[#FF4D1A] bg-[#FF4D1A]/20 text-[#FF4D1A]'
+                              : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
+                          }`}
+                        >
+                          {opt.short}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor={seedFieldId} className="sr-only">
+                      Case Seed ({MIN_SEED} to {MAX_SEED})
+                    </label>
+                    <input
+                      id={seedFieldId}
+                      type="number"
+                      min={MIN_SEED}
+                      max={MAX_SEED}
+                      value={seedInput}
+                      onChange={(e) => setSeedInput(e.target.value)}
+                      onBlur={() => setSeedInput(String(parsedSeed))}
+                      className="w-24 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-xs tabular-nums text-[#F2F0EA] focus:border-[#E2B753] focus:outline-none"
+                    />
                     <button
-                      key={opt.id}
                       type="button"
-                      onClick={() => setDifficulty(opt.id)}
-                      aria-pressed={active}
-                      className={`rounded-[2px] border px-3.5 py-1.5 font-mono text-xs font-semibold uppercase transition-colors ${
-                        active
-                          ? 'border-[#2B2118] bg-[#2B2118] text-[#D9A441]'
-                          : 'border-[#B7A37C] bg-[#F2E9D5] text-[#4A3C2E] hover:border-[#2B2118] hover:text-[#2B2118]'
-                      }`}
+                      onClick={handleRandomizeSeed}
+                      title="Randomize seed"
+                      className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-[11px] text-[#7A838E] hover:border-[#E2B753] hover:text-[#E2B753]"
                     >
-                      {opt.label}
+                      <Dices className="h-3 w-3" />
+                      RANDOM
                     </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-[#4A3C2E]">{selectedDiffMeta.description}</p>
-            </div>
+                  </div>
+                </div>
 
-            {/* Numeric Seed Input + Randomize */}
-            <div className="space-y-2">
-              <label
-                htmlFor={seedFieldId}
-                className="block font-mono text-[11px] font-bold tracking-wider text-[#4A3C2E] uppercase"
-              >
-                Case Seed ({MIN_SEED}–{MAX_SEED})
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  id={seedFieldId}
-                  type="number"
-                  min={MIN_SEED}
-                  max={MAX_SEED}
-                  value={seedInput}
-                  onChange={(e) => setSeedInput(e.target.value)}
-                  onBlur={() => setSeedInput(String(parsedSeed))}
-                  className="w-36 rounded-[2px] border border-[#9E8B6B] bg-[#F2E9D5] px-3 py-1.5 font-mono text-sm font-semibold tabular-nums text-[#2B2118] focus:border-[#2B2118] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleRandomizeSeed}
-                  className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#9E8B6B] bg-[#F2E9D5] px-3 py-1.5 font-mono text-xs font-semibold text-[#2B2118] hover:border-[#2B2118] hover:bg-[#E8DCC2]"
-                >
-                  <Dices className="h-3.5 w-3.5 text-[#B5842A]" />
-                  Random Seed
-                </button>
-              </div>
-              <p className="font-mono text-[11px] tabular-nums text-[#4A3C2E]">
-                Active code preview: <strong className="text-[#2B2118]">GEN-{parsedSeed}-
-                {difficulty === 'easy' ? 'E' : difficulty === 'medium' ? 'M' : 'H'}</strong>
-              </p>
-            </div>
+                <p className="font-sans text-[11px] text-[#7A838E]">
+                  {selectedDiffMeta.description}
+                </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <CopyCaseLinkButton
+                    seed={parsedSeed}
+                    difficulty={difficulty}
+                    label="COPY LINK"
+                    compact
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
+                  >
+                    LAUNCH GEN-{parsedSeed}-{selectedDiffMeta.short}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
-        </form>
-      </section>
+        </nav>
 
-      {/* Permanent Desk Footer Stamp */}
-      <footer className="flex justify-center border-t border-[#3A3026] pt-6">
-        <span className="rounded-[2px] border border-[#C9B99B]/35 bg-[#231D17] px-3 py-1 font-mono text-[10px] tracking-widest text-[#C9B99B] uppercase">
-          SYNTHETIC TELEMETRY · EDUCATIONAL SIMULATION
-        </span>
+        {/* Sleek 2-Line Minimal Preview Below List */}
+        {!proceduralExpanded && activePreviewCase && (
+          <div className="mt-4 space-y-1 pl-1">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tracking-wider text-[#E2B753] uppercase">
+              <span>{activePreviewCase.location}</span>
+              <span className="text-[#7A838E]">//</span>
+              <span className="tabular-nums">
+                {activePreviewCase.flightDurationSec.toFixed(1)}S BLACK-BOX LOG
+              </span>
+            </div>
+            <p className="line-clamp-2 font-sans text-xs leading-relaxed text-[#7A838E]">
+              {activePreviewCase.missionSummary}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Minimal Bottom Bar: Signal Scope + Manual / Audio / Simulation Footer */}
+      <footer className="pointer-events-auto flex flex-wrap items-end justify-between gap-3">
+        <SignalScopeCanvas active={false} />
+
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#7A838E]">
+          <button
+            type="button"
+            onClick={() => {
+              playSwitchClick();
+              onOpenManual();
+            }}
+            className="hw-glass inline-flex items-center gap-1.5 border px-2.5 py-1 font-semibold text-[#F2F0EA] transition-colors hover:border-[#FF4D1A] hover:text-[#FF4D1A]"
+          >
+            <BookOpen className="h-3 w-3 text-[#FF4D1A]" />
+            <span>FIELD MANUAL [H]</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleAudio}
+            aria-pressed={audioEnabled}
+            className={`hw-glass inline-flex items-center gap-1 border px-2.5 py-1 font-semibold transition-colors ${
+              audioEnabled
+                ? 'border-[#E2B753]/60 text-[#E2B753]'
+                : 'text-[#7A838E] hover:text-[#F2F0EA]'
+            }`}
+          >
+            {audioEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+            <span>AUDIO:{audioEnabled ? 'ON' : 'OFF'}</span>
+          </button>
+
+          <span className="hw-glass border px-2.5 py-1 tracking-widest uppercase">
+            SYNTHETIC TELEMETRY · EDUCATIONAL SIMULATION
+          </span>
+        </div>
       </footer>
     </main>
   );

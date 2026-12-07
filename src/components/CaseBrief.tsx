@@ -1,178 +1,137 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import { isProceduralCaseId } from '../domain/caseGenerator';
 import type { CaseData } from '../domain/types';
+import { playSwitchClick } from '../lib/soundFx';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
+import { SignalScopeCanvas } from './SignalScopeCanvas';
 
 interface CaseBriefProps {
   caseData: CaseData;
   onBackToDesk: () => void;
   onEnterWorkspace: () => void;
+  onOpenManual: () => void;
 }
 
 export function CaseBrief({
   caseData,
   onBackToDesk,
   onEnterWorkspace,
+  onOpenManual,
 }: CaseBriefProps) {
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onBackToDesk}
-          className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#C9B99B]/40 bg-[#231D17] px-3 py-1.5 font-mono text-xs font-medium text-[#E8DCC2] transition-colors hover:border-[#D9A441] hover:text-[#D9A441]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Desk
-        </button>
+    <main className="pointer-events-none relative z-20 flex min-h-screen flex-col justify-between px-5 pt-14 pb-5 sm:px-10 sm:pt-12 sm:pb-6">
+      {/* Translucent Mission Brief Overlay Floating Over Live 3D Scene */}
+      <article className="pointer-events-auto hw-glass my-auto w-full max-w-xl border border-[#242930] p-6 shadow-2xl sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242930] pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playSwitchClick();
+                onBackToDesk();
+              }}
+              className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D]/80 px-2.5 py-1 font-mono text-[11px] font-medium text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              DESK
+            </button>
 
-        <span className="font-mono text-[11px] tracking-wider text-[#C9B99B]/80 uppercase">
-          DOSSIER PREPARATION SHEET
-        </span>
-      </div>
-
-      {/* Stacked Report Sheets */}
-      <div className="relative">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 translate-x-1 translate-y-1 rotate-[0.35deg] rounded-[2px] border border-[#B5A383] bg-[#D8C7A6]"
-        />
-
-        <article className="paper-surface relative z-10 rounded-[2px] border border-[#C9B99B] p-6 shadow-2xl sm:p-8">
-          {/* Top Incident Stamp Header */}
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#2B2118]/20 pb-5">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-[2px] border-2 border-[#B3261E] px-2 py-0.5 font-stamp text-xs font-bold tracking-wider text-[#B3261E] uppercase">
-                  INCIDENT BRIEFING
-                </span>
-                <span className="rounded-[2px] border border-[#2B2118]/30 bg-[#D9A441] px-2 py-0.5 font-stamp text-xs font-bold text-[#2B2118]">
-                  {caseData.code}
-                </span>
-                <span className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#6B5B4A] uppercase">
-                  {caseData.difficulty}
-                </span>
-                {isProceduralCaseId(caseData.id) && (
-                  <>
-                    <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
-                    <CopyCaseLinkButton
-                      seed={caseData.seed}
-                      difficulty={caseData.difficulty}
-                      label="Copy Case Link"
-                      compact
-                    />
-                  </>
-                )}
-              </div>
-
-              <h1 className="font-stamp text-2xl tracking-wide text-[#2B2118] sm:text-3xl">
-                {caseData.title}
-              </h1>
-            </div>
-
-            <span className="rounded-[2px] border-2 border-[#E4572E] bg-[#E4572E]/10 px-2.5 py-1 font-stamp text-[11px] font-bold tracking-wider text-[#B63C19] uppercase">
-              STATUS: PENDING INVESTIGATION
+            <span className="border border-[#FF4D1A]/60 bg-[#FF4D1A]/15 px-2 py-0.5 font-mono text-xs font-bold text-[#FF4D1A]">
+              {caseData.code}
             </span>
+
+            <span className="border border-[#242930] bg-[#0A0B0D]/80 px-2 py-0.5 font-mono text-[10px] tracking-wider text-[#7A838E] uppercase">
+              {caseData.difficulty}
+            </span>
+
+            {isProceduralCaseId(caseData.id) && (
+              <>
+                <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
+                <CopyCaseLinkButton
+                  seed={caseData.seed}
+                  difficulty={caseData.difficulty}
+                  label="COPY LINK"
+                  compact
+                />
+              </>
+            )}
           </div>
+        </div>
 
-          {/* Crisp Typewriter Metadata Grid */}
-          <dl className="mt-5 grid divide-y divide-[#C9B99B] border border-[#C9B99B] bg-[#F2E9D5] font-mono text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-            <div className="p-3">
-              <dt className="text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-                SITE
-              </dt>
-              <dd className="mt-1 font-semibold text-[#2B2118]">{caseData.location}</dd>
-            </div>
-            <div className="p-3">
-              <dt className="text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-                DATE
-              </dt>
-              <dd className="mt-1 tabular-nums font-semibold text-[#2B2118]">
-                {caseData.incidentDate}
-              </dd>
-            </div>
-            <div className="p-3">
-              <dt className="text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-                FLIGHT TIME
-              </dt>
-              <dd className="mt-1 tabular-nums font-semibold text-[#2B2118]">
-                0.0s – {caseData.impactSec.toFixed(1)}s ({caseData.frames.length} frames)
-              </dd>
-            </div>
-            <div className="p-3">
-              <dt className="text-[10px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-                AIRCRAFT
-              </dt>
-              <dd className="mt-1 font-semibold text-[#2B2118]">Quadrotor UAS (4S)</dd>
-            </div>
-          </dl>
+        <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-3xl">
+          {caseData.title.replace(/^Case\s*\d+\s*:\s*/i, '')}
+        </h1>
 
-          {/* Mission Summary */}
-          <section className="mt-6 space-y-2">
-            <h2 className="font-mono text-[11px] font-bold tracking-wider text-[#6B5B4A] uppercase">
-              Flight &amp; Incident Summary
-            </h2>
-            <p className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-4 text-sm leading-relaxed text-[#2B2118]">
-              {caseData.missionSummary}
-            </p>
-          </section>
-
-          {/* Handwritten Operator / Witness Statement Slip */}
-          <section className="mt-6">
-            <div className="rounded-[2px] border border-[#C9B99B] border-l-4 border-l-[#D9A441] bg-[#F2E9D5] p-4 shadow-xs sm:p-5">
-              <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#D8CBB0] pb-1.5">
-                <h2 className="font-mono text-[10px] font-bold tracking-widest text-[#6B5B4A] uppercase">
-                  WITNESS / OPERATOR STATEMENT
-                </h2>
-                <span className="font-mono text-[10px] text-[#6B5B4A]">
-                  FIELD TRANSCRIPT
-                </span>
-              </div>
-              <blockquote className="font-handwriting text-[1.4rem] leading-relaxed font-semibold text-[#2B2118] sm:text-[1.5rem]">
-                &ldquo;{caseData.ownerStatement}&rdquo;
-              </blockquote>
-            </div>
-          </section>
-
-          {/* 4-Step Reminder & Primary Entry CTA */}
-          <div className="mt-7 space-y-4 border-t border-[#C9B99B] pt-5">
-            <div className="flex flex-wrap items-center justify-center gap-2 rounded-[2px] border border-[#C9B99B] bg-[#EFE5CE] px-3 py-2 font-mono text-[11px] font-semibold text-[#4A3C2E]">
-              <span>1. Inspect Wreckage</span>
-              <span aria-hidden="true" className="text-[#B5842A]">→</span>
-              <span>2. Check Telemetry</span>
-              <span aria-hidden="true" className="text-[#B5842A]">→</span>
-              <span>3. Pin Clues</span>
-              <span aria-hidden="true" className="text-[#B5842A]">→</span>
-              <span>4. File Verdict</span>
-            </div>
-
-            <div className="flex flex-col-reverse items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-              <button
-                type="button"
-                onClick={onBackToDesk}
-                className="inline-flex items-center justify-center gap-1.5 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-4 py-2.5 font-mono text-xs font-semibold text-[#4A3C2E] hover:border-[#2B2118] hover:text-[#2B2118]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Desk
-              </button>
-
-              <button
-                type="button"
-                onClick={onEnterWorkspace}
-                className="inline-flex items-center justify-center gap-2.5 rounded-[2px] border-2 border-[#9E3516] bg-[#E4572E] px-6 py-3 font-stamp text-sm font-bold tracking-wider text-[#F2E9D5] shadow-md transition-colors hover:bg-[#CF4820]"
-              >
-                GO TO THE CRASH SITE
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+        {/* Monospace Metadata Strip */}
+        <dl className="mt-4 grid grid-cols-2 gap-px border border-[#242930] bg-[#242930] font-mono text-[11px] sm:grid-cols-3">
+          <div className="bg-[#0A0B0D]/90 p-2.5">
+            <dt className="text-[9px] tracking-widest text-[#7A838E] uppercase">SITE</dt>
+            <dd className="mt-0.5 truncate text-[#F2F0EA]">{caseData.location}</dd>
           </div>
-        </article>
-      </div>
+          <div className="bg-[#0A0B0D]/90 p-2.5">
+            <dt className="text-[9px] tracking-widest text-[#7A838E] uppercase">DATE</dt>
+            <dd className="mt-0.5 tabular-nums text-[#F2F0EA]">{caseData.incidentDate}</dd>
+          </div>
+          <div className="col-span-2 bg-[#0A0B0D]/90 p-2.5 sm:col-span-1">
+            <dt className="text-[9px] tracking-widest text-[#7A838E] uppercase">DURATION</dt>
+            <dd className="mt-0.5 tabular-nums text-[#E2B753]">
+              0.0s – {caseData.impactSec.toFixed(1)}s ({caseData.frames.length}f)
+            </dd>
+          </div>
+        </dl>
 
-      <footer className="flex justify-center pt-2">
-        <span className="rounded-[2px] border border-[#C9B99B]/35 bg-[#231D17] px-3 py-1 font-mono text-[10px] tracking-widest text-[#C9B99B] uppercase">
-          SYNTHETIC TELEMETRY · EDUCATIONAL SIMULATION
-        </span>
+        <p className="mt-4 text-sm leading-relaxed text-[#F2F0EA]/90">
+          {caseData.missionSummary}
+        </p>
+
+        {/* Operator Statement */}
+        <blockquote className="mt-4 border-l-2 border-[#E2B753] bg-[#0A0B0D]/75 px-3.5 py-3 text-xs leading-relaxed text-[#F2F0EA]/85">
+          <div className="mb-1 font-mono text-[9px] tracking-widest text-[#E2B753] uppercase">
+            WITNESS / OPERATOR LOG
+          </div>
+          &ldquo;{caseData.ownerStatement}&rdquo;
+        </blockquote>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#242930] pt-4">
+          <span className="font-mono text-[10px] tracking-wider text-[#7A838E]">
+            01 INSPECT → 02 DATA → 03 PIN → 04 VERDICT
+          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSwitchClick();
+              onEnterWorkspace();
+            }}
+            className="inline-flex items-center gap-2 border border-[#FF4D1A] bg-[#FF4D1A] px-5 py-2.5 font-mono text-xs font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
+          >
+            DEPLOY TO CRASH SITE
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      </article>
+
+      {/* Bottom Edge Bar */}
+      <footer className="pointer-events-auto flex flex-wrap items-end justify-between gap-3">
+        <SignalScopeCanvas active={false} />
+
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#7A838E]">
+          <button
+            type="button"
+            onClick={() => {
+              playSwitchClick();
+              onOpenManual();
+            }}
+            className="hw-glass inline-flex items-center gap-1.5 border px-2.5 py-1 font-semibold text-[#F2F0EA] transition-colors hover:border-[#FF4D1A] hover:text-[#FF4D1A]"
+          >
+            <BookOpen className="h-3 w-3 text-[#FF4D1A]" />
+            <span>FIELD MANUAL [H]</span>
+          </button>
+
+          <span className="hw-glass border px-2.5 py-1 tracking-widest uppercase">
+            SYNTHETIC TELEMETRY · EDUCATIONAL SIMULATION
+          </span>
+        </div>
       </footer>
     </main>
   );
