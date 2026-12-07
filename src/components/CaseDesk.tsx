@@ -1,12 +1,15 @@
-import { ArrowRight, Clock, Lock, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
-import type { CaseData } from '../domain/types';
+import { ArrowRight, CheckCircle2, Clock, Lock, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
+import type { CaseData, CaseProgressRecord } from '../domain/types';
 
 interface CaseDeskProps {
   cases: readonly CaseData[];
+  progressByCase: Readonly<Record<string, CaseProgressRecord>>;
   onSelectCase: (caseId: string) => void;
 }
 
-export function CaseDesk({ cases, onSelectCase }: CaseDeskProps) {
+export function CaseDesk({ cases, progressByCase, onSelectCase }: CaseDeskProps) {
+  const solvedCount = cases.filter((c) => progressByCase[c.id]?.solved).length;
+
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
       {/* Intro Banner */}
@@ -38,18 +41,25 @@ export function CaseDesk({ cases, onSelectCase }: CaseDeskProps) {
 
       {/* Handcrafted Cases */}
       <section aria-labelledby="case-dossiers-heading" className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2
-            id="case-dossiers-heading"
-            className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase"
-          >
-            Active Crash Dossiers ({cases.length})
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <h2
+              id="case-dossiers-heading"
+              className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase"
+            >
+              Active Crash Dossiers ({cases.length})
+            </h2>
+            <span className="inline-flex items-center gap-1.5 rounded border border-[#1F2937] bg-[#11161D] px-2.5 py-0.5 font-mono text-xs tabular-nums text-[#38BDF8]">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {solvedCount} / {cases.length} Cases Solved
+            </span>
+          </div>
           <span className="font-mono text-xs text-[#94A3B8]">2 Hz Synchronized Flight Logs</span>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
           {cases.map((c) => {
+            const progress = progressByCase[c.id];
             const diffBadge =
               c.difficulty === 'easy'
                 ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
@@ -73,6 +83,20 @@ export function CaseDesk({ cases, onSelectCase }: CaseDeskProps) {
                       {c.difficulty}
                     </span>
                   </div>
+
+                  {progress && (
+                    <div
+                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                        progress.solved
+                          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                          : 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]'
+                      }`}
+                    >
+                      {progress.solved
+                        ? `SOLVED · ${progress.bestScore}/100 · RANK ${progress.bestRank}`
+                        : `ATTEMPTED · ${progress.bestScore}/100`}
+                    </div>
+                  )}
 
                   <div>
                     <h3 className="text-lg font-semibold text-[#E5E7EB]">{c.title}</h3>

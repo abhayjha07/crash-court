@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   Cpu,
   Fan,
   FileCheck2,
+  FileText,
   Pause,
   Play,
   Radio,
@@ -18,8 +19,9 @@ import {
 } from 'lucide-react';
 import { EVIDENCE_PANELS, SUBSYSTEMS, getPanelMeta } from '../domain/subsystems';
 import { TELEMETRY_STEP_SEC, getFrameAtTime } from '../domain/telemetryBuilder';
-import type { CaseData, ComponentId, EvidencePanelId } from '../domain/types';
+import type { CaseData, CauseId, ComponentId, EvidencePanelId } from '../domain/types';
 import { EvidencePinboard } from './EvidencePinboard';
+import { VerdictModal } from './VerdictModal';
 import { FlightPathPanel } from './panels/FlightPathPanel';
 import { GpsImuPanel } from './panels/GpsImuPanel';
 import { MessageLogPanel } from './panels/MessageLogPanel';
@@ -28,6 +30,13 @@ import { VibrationPanel } from './panels/VibrationPanel';
 
 interface WorkspaceProps {
   caseData: CaseData;
+  pinnedClueIds: ReadonlySet<string>;
+  postVerdictReview: boolean;
+  initialTimeSec?: number;
+  onTogglePin: (clueId: string) => void;
+  onClearPins: () => void;
+  onSubmitVerdict: (selectedCause: CauseId) => void;
+  onViewReport?: () => void;
   onBackToDesk: () => void;
   onOpenBrief: () => void;
 }
@@ -47,31 +56,40 @@ function SubsystemIcon({ id }: { id: ComponentId }) {
   }
 }
 
-export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProps) {
+export function Workspace({
+  caseData,
+  pinnedClueIds,
+  postVerdictReview,
+  initialTimeSec = 0,
+  onTogglePin,
+  onClearPins,
+  onSubmitVerdict,
+  onViewReport,
+  onBackToDesk,
+  onOpenBrief,
+}: WorkspaceProps) {
   const [activePanel, setActivePanel] = useState<EvidencePanelId>('flight_path');
   const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId>('flight_controller');
   const [inspectedSubsystems, setInspectedSubsystems] = useState<ReadonlySet<ComponentId>>(
     () => new Set<ComponentId>(['flight_controller']),
   );
-  const [pinnedClueIds, setPinnedClueIds] = useState<ReadonlySet<string>>(() => new Set<string>());
-  const [currentTimeSec, setCurrentTimeSec] = useState<number>(caseData.faultOnsetSec);
+  const [currentTimeSec, setCurrentTimeSec] = useState<number>(initialTimeSec);
   const [isPlaying, setIsPlaying] = useState(false);
   const [viewportCollapsed, setViewportCollapsed] = useState(true);
-  const [isVerdictPreviewOpen, setIsVerdictPreviewOpen] = useState(false);
+  const [isVerdictModalOpen, setIsVerdictModalOpen] = useState(false);
 
-  const verdictDialogRef = useRef<HTMLDialogElement>(null);
-  const verdictHeadingId = useId();
   const scrubberId = useId();
+  const maxDurationSec = caseData.flightDurationSec;
 
-  // Reset state cleanly if switching cases
+  // Reset UI view state cleanly if switching cases or entering review focus
   useEffect(() => {
     setActivePanel('flight_path');
     setSelectedSubsystem('flight_controller');
     setInspectedSubsystems(new Set<ComponentId>(['flight_controller']));
-    setPinnedClueIds(new Set<string>());
-    setCurrentTimeSec(caseData.faultOnsetSec);
+    setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, initialTimeSec)));
     setIsPlaying(false);
-  }, [caseData.id, caseData.faultOnsetSec]);
+    setIsVerdictModalOpen(false);
+  }, [caseData.id, initialTimeSec, maxDurationSec]);
 
   // Playback timer synced at 2 Hz (0.5s step)
   useEffect(() => {
@@ -81,16 +99,16 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
     const timer = window.setInterval(() => {
       setCurrentTimeSec((prev) => {
         const next = Math.round((prev + TELEMETRY_STEP_SEC) * 10) / 10;
-        if (next >= caseData.impactSec) {
+        if (next >= maxDurationSec) {
           setIsPlaying(false);
-          return caseData.impactSec;
+          return maxDurationSec;
         }
         return next;
       });
     }, 350);
 
     return () => window.clearInterval(timer);
-  }, [isPlaying, caseData.impactSec]);
+  }, [isPlaying, maxDurationSec]);
 
   // Keyboard shortcuts 1–5 to switch evidence panels
   useEffect(() => {
@@ -115,45 +133,6 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  // Native <dialog> open/close sync + Safari light-dismiss fallback
-  useEffect(() => {
-    const dialog = verdictDialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (isVerdictPreviewOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!isVerdictPreviewOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isVerdictPreviewOpen]);
-
-  useEffect(() => {
-    const dialog = verdictDialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) {
-      return;
-    }
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        dialog.close();
-      }
-    };
-    dialog.addEventListener('pointerdown', onPointerDown);
-    dialog.addEventListener('pointerup', onPointerUp);
-    return () => {
-      dialog.removeEventListener('pointerdown', onPointerDown);
-      dialog.removeEventListener('pointerup', onPointerUp);
-    };
   }, []);
 
   const activeFrame = useMemo(
@@ -184,21 +163,9 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
     });
   };
 
-  const handleTogglePin = (clueId: string) => {
-    setPinnedClueIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(clueId)) {
-        next.delete(clueId);
-      } else {
-        next.add(clueId);
-      }
-      return next;
-    });
-  };
-
   const handleJumpToTime = (t: number) => {
     setIsPlaying(false);
-    setCurrentTimeSec(Math.min(caseData.impactSec, Math.max(0, t)));
+    setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, t)));
   };
 
   const handleJumpToClue = (panel: EvidencePanelId, t?: number) => {
@@ -209,7 +176,7 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
   };
 
   const handleTogglePlay = () => {
-    if (currentTimeSec >= caseData.impactSec) {
+    if (currentTimeSec >= maxDurationSec) {
       setCurrentTimeSec(0);
       setIsPlaying(true);
     } else {
@@ -218,9 +185,46 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
   };
 
   const activePanelMeta = getPanelMeta(activePanel);
+  const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-4 px-4 py-4 sm:px-6">
+      {/* Post-Verdict Review Mode Banner (Strictly hidden before verdict submission) */}
+      {postVerdictReview && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#F59E0B]/50 bg-[#F59E0B]/10 px-4 py-2.5"
+        >
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded border border-[#F59E0B]/50 bg-[#0B0F14] px-2 py-0.5 font-mono font-semibold text-[#F59E0B]">
+              POST-VERDICT REVIEW MODE
+            </span>
+            <span className="text-[#E5E7EB]">
+              Fault onset (<span className="font-mono tabular-nums text-[#F59E0B]">{caseData.faultOnsetSec.toFixed(1)}s</span>) and impact (<span className="font-mono tabular-nums text-[#EF4444]">{caseData.impactSec.toFixed(1)}s</span>) markers are unlocked on telemetry charts.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleJumpToTime(caseData.faultOnsetSec)}
+              className="rounded border border-[#F59E0B]/50 bg-[#0B0F14] px-2.5 py-1 font-mono text-xs text-[#F59E0B] hover:bg-[#F59E0B]/20"
+            >
+              Jump to Onset ({caseData.faultOnsetSec.toFixed(1)}s)
+            </button>
+            {onViewReport && (
+              <button
+                type="button"
+                onClick={onViewReport}
+                className="inline-flex items-center gap-1.5 rounded border border-[#38BDF8]/60 bg-[#38BDF8]/20 px-3 py-1 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/30"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                View Report
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Workspace Top Bar */}
       <section
         aria-label="Investigation controls"
@@ -253,54 +257,70 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
         </div>
 
         {/* Synced Flight Time Scrubber */}
-        <div className="flex flex-1 flex-wrap items-center gap-3 rounded-md border border-[#1F2937] bg-[#0B0F14] px-3 py-2 xl:max-w-xl">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleTogglePlay}
-              aria-label={isPlaying ? 'Pause flight playback' : 'Play flight playback'}
-              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#38BDF8]/40 bg-[#38BDF8]/15 text-[#38BDF8] hover:bg-[#38BDF8]/25"
-            >
-              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleJumpToTime(0)}
-              aria-label="Reset scrubber to 0.0s"
-              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+        <div className="flex flex-1 flex-col gap-1.5 rounded-md border border-[#1F2937] bg-[#0B0F14] px-3 py-2 xl:max-w-xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleTogglePlay}
+                aria-label={isPlaying ? 'Pause flight playback' : 'Play flight playback'}
+                className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#38BDF8]/40 bg-[#38BDF8]/15 text-[#38BDF8] hover:bg-[#38BDF8]/25"
+              >
+                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleJumpToTime(0)}
+                aria-label="Reset scrubber to 0.0s"
+                className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="flex min-w-[160px] flex-1 items-center gap-2.5">
+              <label htmlFor={scrubberId} className="sr-only">
+                Flight time scrubber in seconds
+              </label>
+              <input
+                id={scrubberId}
+                type="range"
+                min={0}
+                max={maxDurationSec}
+                step={TELEMETRY_STEP_SEC}
+                value={currentTimeSec}
+                onChange={(e) => {
+                  setIsPlaying(false);
+                  setCurrentTimeSec(Number(e.target.value));
+                }}
+                className="w-full"
+              />
+            </div>
+
+            <div className="font-mono text-xs tabular-nums text-[#E5E7EB]">
+              <span className="text-[#38BDF8]">{currentTimeSec.toFixed(1)}s</span>
+              <span className="text-[#94A3B8]"> / {maxDurationSec.toFixed(1)}s</span>
+            </div>
           </div>
 
-          <div className="flex min-w-[160px] flex-1 items-center gap-2.5">
-            <label htmlFor={scrubberId} className="sr-only">
-              Flight time scrubber in seconds
-            </label>
-            <input
-              id={scrubberId}
-              type="range"
-              min={0}
-              max={caseData.impactSec}
-              step={TELEMETRY_STEP_SEC}
-              value={currentTimeSec}
-              onChange={(e) => {
-                setIsPlaying(false);
-                setCurrentTimeSec(Number(e.target.value));
-              }}
-              className="w-full"
-            />
-          </div>
-
-          <div className="font-mono text-xs tabular-nums text-[#E5E7EB]">
-            <span className="text-[#38BDF8]">{currentTimeSec.toFixed(1)}s</span>
-            <span className="text-[#94A3B8]"> / {caseData.impactSec.toFixed(1)}s</span>
-          </div>
+          {postVerdictReview && (
+            <div className="relative h-1.5 w-full rounded bg-[#11161D]">
+              <div
+                className="absolute top-0 h-1.5 w-1 -translate-x-1/2 rounded-full bg-[#F59E0B]"
+                style={{ left: `${onsetPct}%` }}
+                title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
+              />
+              <div
+                className="absolute top-0 right-0 h-1.5 w-1 rounded-full bg-[#EF4444]"
+                title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
+              />
+            </div>
+          )}
         </div>
 
         <button
           type="button"
-          onClick={() => setIsVerdictPreviewOpen(true)}
+          onClick={() => setIsVerdictModalOpen(true)}
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-[#38BDF8]/60 bg-[#38BDF8]/20 px-3.5 py-2 text-xs font-semibold text-[#38BDF8] transition-colors hover:bg-[#38BDF8]/30"
         >
           <FileCheck2 className="h-4 w-4" />
@@ -470,10 +490,13 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
                 frames={caseData.frames}
                 activeFrame={activeFrame}
                 currentTimeSec={currentTimeSec}
+                flightDurationSec={caseData.flightDurationSec}
+                faultOnsetSec={caseData.faultOnsetSec}
                 impactSec={caseData.impactSec}
+                postVerdictReview={postVerdictReview}
                 clues={cluesForActivePanel}
                 pinnedClueIds={pinnedClueIds}
-                onTogglePin={handleTogglePin}
+                onTogglePin={onTogglePin}
                 onJumpToTime={handleJumpToTime}
               />
             )}
@@ -483,9 +506,12 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
                 frames={caseData.frames}
                 activeFrame={activeFrame}
                 currentTimeSec={currentTimeSec}
+                faultOnsetSec={caseData.faultOnsetSec}
+                impactSec={caseData.impactSec}
+                postVerdictReview={postVerdictReview}
                 clues={cluesForActivePanel}
                 pinnedClueIds={pinnedClueIds}
-                onTogglePin={handleTogglePin}
+                onTogglePin={onTogglePin}
                 onJumpToTime={handleJumpToTime}
               />
             )}
@@ -496,7 +522,7 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
                 currentTimeSec={currentTimeSec}
                 clues={cluesForActivePanel}
                 pinnedClueIds={pinnedClueIds}
-                onTogglePin={handleTogglePin}
+                onTogglePin={onTogglePin}
                 onJumpToTime={handleJumpToTime}
               />
             )}
@@ -506,9 +532,12 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
                 spectrum={caseData.vibrationSpectrum}
                 activeFrame={activeFrame}
                 currentTimeSec={currentTimeSec}
+                faultOnsetSec={caseData.faultOnsetSec}
+                impactSec={caseData.impactSec}
+                postVerdictReview={postVerdictReview}
                 clues={cluesForActivePanel}
                 pinnedClueIds={pinnedClueIds}
-                onTogglePin={handleTogglePin}
+                onTogglePin={onTogglePin}
                 onJumpToTime={handleJumpToTime}
               />
             )}
@@ -517,9 +546,12 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
               <TimelinePanel
                 events={caseData.events}
                 currentTimeSec={currentTimeSec}
+                faultOnsetSec={caseData.faultOnsetSec}
+                impactSec={caseData.impactSec}
+                postVerdictReview={postVerdictReview}
                 clues={cluesForActivePanel}
                 pinnedClueIds={pinnedClueIds}
-                onTogglePin={handleTogglePin}
+                onTogglePin={onTogglePin}
                 onJumpToTime={handleJumpToTime}
               />
             )}
@@ -530,63 +562,25 @@ export function Workspace({ caseData, onBackToDesk, onOpenBrief }: WorkspaceProp
         <div className="lg:col-span-3">
           <EvidencePinboard
             pinnedClues={pinnedClues}
-            onUnpin={handleTogglePin}
-            onClearAll={() => setPinnedClueIds(new Set<string>())}
+            onUnpin={onTogglePin}
+            onClearAll={onClearPins}
             onJumpToClue={handleJumpToClue}
           />
         </div>
       </div>
 
-      {/* Native <dialog> Modal for Step 2 Verdict Preview */}
-      <dialog
-        ref={verdictDialogRef}
-        closedby="any"
-        aria-labelledby={verdictHeadingId}
-        onClose={() => setIsVerdictPreviewOpen(false)}
-        className="m-auto w-full max-w-lg rounded-lg border border-[#1F2937] bg-[#11161D] p-6 text-[#E5E7EB] shadow-2xl"
-      >
-        <h1 id={verdictHeadingId} className="text-lg font-semibold text-[#E5E7EB]">
-          Verdict Submission — Unlocks in Step 2
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
-          Your Evidence Pinboard currently holds{' '}
-          <strong className="font-mono tabular-nums text-[#38BDF8]">
-            {pinnedClues.length}
-          </strong>{' '}
-          pinned {pinnedClues.length === 1 ? 'observation' : 'observations'} for{' '}
-          <span className="font-mono text-[#E5E7EB]">{caseData.code}</span>.
-        </p>
-
-        {pinnedClues.length > 0 && (
-          <ul className="mt-3 max-h-40 space-y-1.5 overflow-y-auto rounded border border-[#1F2937] bg-[#0B0F14] p-2.5 text-xs text-[#94A3B8]">
-            {pinnedClues.map((clue) => (
-              <li key={clue.id} className="flex items-center justify-between gap-2">
-                <span className="truncate text-[#E5E7EB]">{clue.label}</span>
-                {clue.timestamp !== undefined && (
-                  <span className="font-mono tabular-nums text-[#38BDF8]">
-                    {clue.timestamp.toFixed(1)}s
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <p className="mt-3 text-xs leading-relaxed text-[#94A3B8]">
-          Step 2 will add the root-cause selector, precision/recall evidence scoring rubric,
-          plain-English clue breakdown, and defensive mitigation guide.
-        </p>
-
-        <form method="dialog" className="mt-5 flex justify-end">
-          <button
-            type="submit"
-            autoFocus
-            className="rounded-md border border-[#38BDF8]/50 bg-[#38BDF8]/20 px-4 py-1.5 text-sm font-medium text-[#38BDF8] hover:bg-[#38BDF8]/30"
-          >
-            Return to Workspace
-          </button>
-        </form>
-      </dialog>
+      {/* Verdict Submission Modal */}
+      <VerdictModal
+        isOpen={isVerdictModalOpen}
+        caseData={caseData}
+        pinnedClues={pinnedClues}
+        onClose={() => setIsVerdictModalOpen(false)}
+        onUnpinClue={onTogglePin}
+        onSubmitVerdict={(selectedCause) => {
+          setIsVerdictModalOpen(false);
+          onSubmitVerdict(selectedCause);
+        }}
+      />
     </div>
   );
 }

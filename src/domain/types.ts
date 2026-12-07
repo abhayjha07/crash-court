@@ -108,3 +108,39 @@ export interface CaseData {
   clues: ClueDefinition[];
   mitigations: string[];
 }
+
+export type InvestigatorRank = 'S' | 'A' | 'B' | 'C' | 'F';
+
+export interface VerdictSubmission {
+  selectedCause: CauseId;
+  pinnedClueIds: readonly string[];
+}
+
+export interface VerdictPoints {
+  cause: number;
+  recall: number;
+  precision: number;
+  total: number;
+}
+
+export interface VerdictResult {
+  causeCorrect: boolean;
+  selectedCause: CauseId;
+  trueCause: CauseId;
+  points: VerdictPoints;
+  rank: InvestigatorRank;
+  rankLabel: string;
+  matchedPrimaryClues: ClueDefinition[];
+  missedPrimaryClues: ClueDefinition[];
+  flaggedRedHerrings: ClueDefinition[];
+  extraBenignClues: ClueDefinition[];
+}
+
+export interface CaseProgressRecord {
+  caseId: string;
+  bestScore: number;
+  bestRank: InvestigatorRank;
+  solved: boolean;
+  attempts: number;
+  lastAttemptAt: string;
+}

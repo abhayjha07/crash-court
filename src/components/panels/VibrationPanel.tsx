@@ -18,6 +18,9 @@ interface VibrationPanelProps {
   spectrum: readonly VibrationBin[];
   activeFrame: TelemetryFrame;
   currentTimeSec: number;
+  faultOnsetSec: number;
+  impactSec: number;
+  postVerdictReview: boolean;
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
@@ -28,6 +31,9 @@ export function VibrationPanel({
   spectrum,
   activeFrame,
   currentTimeSec,
+  faultOnsetSec,
+  impactSec,
+  postVerdictReview,
   clues,
   pinnedClueIds,
   onTogglePin,
@@ -212,6 +218,30 @@ export function VibrationPanel({
                 </strong>{' '}
                 (≥ {MOTOR_SATURATION_THRESHOLD_PCT}%). Thrust authority exhausted.
               </span>
+            </div>
+          )}
+
+          {postVerdictReview && (
+            <div className="mt-4 space-y-1.5 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-2.5 text-[11px]">
+              <div className="font-mono font-semibold text-[#F59E0B]">
+                POST-VERDICT MARKERS
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onJumpToTime(faultOnsetSec)}
+                  className="rounded border border-[#F59E0B]/50 bg-[#0B0F14] px-2 py-0.5 font-mono tabular-nums text-[#F59E0B] hover:bg-[#F59E0B]/20"
+                >
+                  Onset {faultOnsetSec.toFixed(1)}s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onJumpToTime(impactSec)}
+                  className="rounded border border-[#EF4444]/50 bg-[#0B0F14] px-2 py-0.5 font-mono tabular-nums text-[#EF4444] hover:bg-[#EF4444]/20"
+                >
+                  Impact {impactSec.toFixed(1)}s
+                </button>
+              </div>
             </div>
           )}
         </div>

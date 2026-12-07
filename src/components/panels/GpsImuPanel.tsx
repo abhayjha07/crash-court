@@ -16,6 +16,9 @@ interface GpsImuPanelProps {
   frames: readonly TelemetryFrame[];
   activeFrame: TelemetryFrame;
   currentTimeSec: number;
+  faultOnsetSec: number;
+  impactSec: number;
+  postVerdictReview: boolean;
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
@@ -26,6 +29,9 @@ export function GpsImuPanel({
   frames,
   activeFrame,
   currentTimeSec,
+  faultOnsetSec,
+  impactSec,
+  postVerdictReview,
   clues,
   pinnedClueIds,
   onTogglePin,
@@ -131,6 +137,34 @@ export function GpsImuPanel({
                   position: 'insideTopLeft',
                 }}
               />
+              {postVerdictReview && (
+                <ReferenceLine
+                  x={faultOnsetSec}
+                  stroke="#F59E0B"
+                  strokeWidth={1.5}
+                  strokeDasharray="4 2"
+                  label={{
+                    value: 'Onset',
+                    fill: '#F59E0B',
+                    fontSize: 10,
+                    position: 'insideTopRight',
+                  }}
+                />
+              )}
+              {postVerdictReview && (
+                <ReferenceLine
+                  x={impactSec}
+                  stroke="#EF4444"
+                  strokeWidth={1.5}
+                  strokeDasharray="4 2"
+                  label={{
+                    value: 'Impact',
+                    fill: '#EF4444',
+                    fontSize: 10,
+                    position: 'insideBottomRight',
+                  }}
+                />
+              )}
               <ReferenceLine
                 x={currentTimeSec}
                 stroke="#38BDF8"

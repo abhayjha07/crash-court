@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { getFrameAtTime } from '../../domain/telemetryBuilder';
 import type { ClueDefinition, TelemetryFrame } from '../../domain/types';
 import { ClueStrip } from '../ClueStrip';
 
@@ -16,7 +17,10 @@ interface FlightPathPanelProps {
   frames: readonly TelemetryFrame[];
   activeFrame: TelemetryFrame;
   currentTimeSec: number;
+  flightDurationSec: number;
+  faultOnsetSec: number;
   impactSec: number;
+  postVerdictReview: boolean;
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
@@ -27,7 +31,10 @@ export function FlightPathPanel({
   frames,
   activeFrame,
   currentTimeSec,
+  flightDurationSec,
+  faultOnsetSec,
   impactSec,
+  postVerdictReview,
   clues,
   pinnedClueIds,
   onTogglePin,
@@ -69,6 +76,7 @@ export function FlightPathPanel({
     .join(' ');
 
   const lastFrame = frames[frames.length - 1] ?? activeFrame;
+  const onsetFrame = postVerdictReview ? getFrameAtTime(frames, faultOnsetSec) : undefined;
   const altSplitM = Math.abs(activeFrame.gpsAltM - activeFrame.baroAltM);
 
   const chartData = frames.map((f) => ({
@@ -186,12 +194,24 @@ export function FlightPathPanel({
                 points={truePathPoints}
               />
 
-              {/* Impact marker */}
+              {/* Post-verdict fault onset marker */}
+              {postVerdictReview && onsetFrame && (
+                <circle
+                  cx={projectX(onsetFrame.truePos[0])}
+                  cy={projectY(onsetFrame.truePos[1])}
+                  r="6"
+                  fill="none"
+                  stroke="#F59E0B"
+                  strokeWidth="2"
+                />
+              )}
+
+              {/* End / Impact marker */}
               <circle
                 cx={projectX(lastFrame.truePos[0])}
                 cy={projectY(lastFrame.truePos[1])}
                 r="5"
-                fill="#EF4444"
+                fill={postVerdictReview ? '#EF4444' : '#64748B'}
                 stroke="#0B0F14"
                 strokeWidth="1.5"
               />
@@ -248,11 +268,13 @@ export function FlightPathPanel({
                 x={svgSize - pad}
                 y={svgSize - 8}
                 textAnchor="end"
-                fill="#EF4444"
+                fill={postVerdictReview ? '#EF4444' : '#94A3B8'}
                 fontSize="10"
                 fontFamily="monospace"
               >
-                Impact {impactSec.toFixed(1)}s
+                {postVerdictReview
+                  ? `Impact ${impactSec.toFixed(1)}s`
+                  : `End ${flightDurationSec.toFixed(1)}s`}
               </text>
             </svg>
           </div>
@@ -294,6 +316,34 @@ export function FlightPathPanel({
                   labelFormatter={(label) => `t = ${label}s`}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />
+                {postVerdictReview && (
+                  <ReferenceLine
+                    x={faultOnsetSec}
+                    stroke="#F59E0B"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 2"
+                    label={{
+                      value: 'Onset',
+                      fill: '#F59E0B',
+                      fontSize: 10,
+                      position: 'insideTopRight',
+                    }}
+                  />
+                )}
+                {postVerdictReview && (
+                  <ReferenceLine
+                    x={impactSec}
+                    stroke="#EF4444"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 2"
+                    label={{
+                      value: 'Impact',
+                      fill: '#EF4444',
+                      fontSize: 10,
+                      position: 'insideBottomRight',
+                    }}
+                  />
+                )}
                 <ReferenceLine
                   x={currentTimeSec}
                   stroke="#38BDF8"

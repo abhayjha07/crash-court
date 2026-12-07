@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { parseProgressJson } from '../progressStorage';
+
+describe('progressStorage — parseProgressJson', () => {
+  it('returns empty map for null, empty, or corrupted JSON', () => {
+    expect(parseProgressJson(null)).toEqual({});
+    expect(parseProgressJson('')).toEqual({});
+    expect(parseProgressJson('{bad json')).toEqual({});
+    expect(parseProgressJson('[]')).toEqual({});
+  });
+
+  it('filters out malformed records and preserves valid progress entries', () => {
+    const raw = JSON.stringify({
+      'cc-01-ghost-drift': {
+        caseId: 'cc-01-ghost-drift',
+        bestScore: 95,
+        bestRank: 'S',
+        solved: true,
+        attempts: 1,
+        lastAttemptAt: '2026-12-07T09:00:00.000Z',
+      },
+      'corrupt-score': {
+        caseId: 'corrupt-score',
+        bestScore: 150,
+        bestRank: 'S',
+        solved: true,
+        attempts: 1,
+        lastAttemptAt: '2026-12-07T09:00:00.000Z',
+      },
+      'corrupt-rank': {
+        caseId: 'corrupt-rank',
+        bestScore: 80,
+        bestRank: 'Z',
+        solved: true,
+        attempts: 1,
+        lastAttemptAt: '2026-12-07T09:00:00.000Z',
+      },
+    });
+
+    const parsed = parseProgressJson(raw);
+    expect(Object.keys(parsed)).toEqual(['cc-01-ghost-drift']);
+    expect(parsed['cc-01-ghost-drift']?.bestScore).toBe(95);
+    expect(parsed['cc-01-ghost-drift']?.bestRank).toBe('S');
+    expect(parsed['cc-01-ghost-drift']?.solved).toBe(true);
+  });
+});

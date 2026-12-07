@@ -6,6 +6,9 @@ import { ClueStrip } from '../ClueStrip';
 interface TimelinePanelProps {
   events: readonly TimelineEvent[];
   currentTimeSec: number;
+  faultOnsetSec: number;
+  impactSec: number;
+  postVerdictReview: boolean;
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
@@ -15,6 +18,9 @@ interface TimelinePanelProps {
 export function TimelinePanel({
   events,
   currentTimeSec,
+  faultOnsetSec,
+  impactSec,
+  postVerdictReview,
   clues,
   pinnedClueIds,
   onTogglePin,
@@ -82,6 +88,16 @@ export function TimelinePanel({
                     <span className="rounded border border-[#1F2937] bg-[#11161D] px-1.5 py-0.5 text-[11px] text-[#94A3B8]">
                       {subsystem.name}
                     </span>
+                    {postVerdictReview && Math.abs(evt.t - faultOnsetSec) < 0.01 && (
+                      <span className="rounded border border-[#F59E0B]/50 bg-[#F59E0B]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#F59E0B]">
+                        FAULT ONSET
+                      </span>
+                    )}
+                    {postVerdictReview && Math.abs(evt.t - impactSec) < 0.01 && (
+                      <span className="rounded border border-[#EF4444]/50 bg-[#EF4444]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#EF4444]">
+                        IMPACT
+                      </span>
+                    )}
                   </div>
                   <h4 className="text-sm font-medium text-[#E5E7EB]">{evt.title}</h4>
                   <p className="text-xs leading-relaxed text-[#94A3B8]">{evt.detail}</p>

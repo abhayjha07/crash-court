@@ -141,3 +141,11 @@ export function getPanelMeta(id: EvidencePanelId): EvidencePanelMeta {
   }
   return found;
 }
+
+export function getCauseMeta(id: CauseId): CauseMeta {
+  const found = CAUSES.find((item) => item.id === id);
+  if (!found) {
+    throw new Error(`Unknown cause: ${id}`);
+  }
+  return found;
+}
