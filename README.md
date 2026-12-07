@@ -8,6 +8,7 @@
 
 An interactive aviation incident investigation simulator where players reconstruct synthetic drone failures using 2 Hz flight telemetry, multi-subsystem forensic signatures, and synchronized 3D trajectory replay.
 
+[![Live Terminal](https://img.shields.io/badge/LIVE_TERMINAL-crashcourt.netlify.app-FF4D1A?style=flat-square&logo=netlify&logoColor=white)](https://crashcourt.netlify.app/)
 [![React](https://img.shields.io/badge/React-19.3-1F2937?style=flat-square&logo=react&logoColor=6CA6D9)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9%20Strict-1F2937?style=flat-square&logo=typescript&logoColor=6CA6D9)](tsconfig.json)
 [![Three.js](https://img.shields.io/badge/Three.js-0.187%20%2F%20R3F%209-1F2937?style=flat-square&logo=threedotjs&logoColor=E2B753)](vite.config.ts)
@@ -15,7 +16,9 @@ An interactive aviation incident investigation simulator where players reconstru
 [![Vitest](https://img.shields.io/badge/Vitest-5.1-1F2937?style=flat-square&logo=vitest&logoColor=3FB950)](package.json)
 [![Simulation](https://img.shields.io/badge/Telemetry-100%25%20Synthetic-7F1D1D?style=flat-square)](#synthetic-data--educational-safety-notice)
 
-[What Is Crash Court?](#what-is-crash-court) · [How to Play](#how-to-play) · [Crash Signatures](#the-four-synthetic-crash-signatures) · [Architecture](#system-architecture) · [Screenshots](#screenshots--3d-replay-gif) · [Local Development](#local-development) · [Deployment](#free-deployment)
+<p><strong>Launch Live Simulation:</strong> <a href="https://crashcourt.netlify.app/">https://crashcourt.netlify.app/</a></p>
+
+[Live Demo](https://crashcourt.netlify.app/) · [What Is Crash Court?](#what-is-crash-court) · [How to Play](#how-to-play) · [Crash Signatures](#the-four-synthetic-crash-signatures) · [Architecture](#system-architecture) · [Screenshots](#screenshots--3d-replay-gif) · [Local Development](#local-development) · [Deployment](#free-deployment)
 
 </div>
 
@@ -294,6 +297,8 @@ Vite compiles with `base: './'` ([vite.config.ts](vite.config.ts)), so relative 
 
 ### Netlify (Configured)
 
+- **Live Production Deployment:** [https://crashcourt.netlify.app/](https://crashcourt.netlify.app/)
+
 [netlify.toml](netlify.toml) is already included in the repository:
 
 ```toml
@@ -407,6 +412,7 @@ crash-court/
 
 Crash Court demonstrates how strict separation between a deterministic pure-TypeScript simulation core and a lazy-loaded interactive WebGL interface produces a testable, reproducible, zero-backend educational forensics workbench.
 
+- **Live Demo:** [crashcourt.netlify.app](https://crashcourt.netlify.app/)
 - **Repository:** [github.com/abhayjha07/crash-court](https://github.com/abhayjha07/crash-court)
 - **Technical Specification:** [SPEC.md](SPEC.md)
 - **Engineering Standards:** [AGENT_RULES.md](AGENT_RULES.md)
