@@ -78,3 +78,22 @@ The domain model is pre-designed so Steps 2–6 require zero schema rewrites:
 6. **Step 6 (Complete) — 4th Cause (`sensor_attack`), Documentation & Static Deployment**
    - Added `sensor_attack` (MEMS gyro aliasing) across `CC-04: Phantom Roll`, procedural generator, 2D panels, and 3D replay markers.
    - Added relative Vite base (`base: './'`), `netlify.toml`, GitHub Pages CI/CD workflow (`.github/workflows/deploy.yml`), and production `README.md`.
+
+---
+
+## 5. Finalized UI, Audio & Onboarding Layer (Live Black-Box Recon Terminal)
+
+- **3D Scene Architecture & Lazy Loading (`src/components/scene/`, `vite.config.ts`)**:
+  - `CrashSceneCanvas.tsx` is strictly loaded via `React.lazy()` so `dist/index.html` contains **zero** `vendor-3d` `<link rel="modulepreload">` tags and paints immediately over `AnimatedTopoRadar2D.tsx` while the Three.js bundle streams asynchronously.
+  - Rolldown manual chunks isolate `vendor-react`, `vendor-charts`, and `vendor-3d` cleanly without circular chunk imports.
+  - Obsidian reconnaissance aesthetic: topographic contour terrain mesh with custom GLSL lidar ring shader (`CrashDiorama.tsx`), `'attract'` mode live smoking wreckage with embers, sparks, and flicker modulation (`CrashEffects.tsx`, `crashFlicker.ts`), `CameraRig.tsx`, `ProceduralDrone.tsx`, and `FlightReplayLayer.tsx`.
+- **Optical Recon HUD & Signal Scope (`ReconHudOverlay.tsx`, `SignalScopeCanvas.tsx`, `Workspace.tsx`)**:
+  - Live azimuth compass tape synced to orbital camera rotation, `REC` timer, `AUDIO` mute/unmute toggle, and `FX` atmospheric toggle.
+  - Real-time `180×42` `SignalScopeCanvas` waveform synchronized to playhead acceleration / carrier signature.
+  - Full-bleed viewport Workspace with collapsible evidence drawer (`[1]`–`[5]`), hardware subsystem bar, clue pinning (`ClueStrip.tsx`, `EvidencePinboard.tsx`), and strict post-verdict marker gating in `ResultScreen.tsx`.
+- **Procedural Web Audio Synth (`src/lib/soundFx.ts`)**:
+  - Zero-dependency Web Audio synthesizer for subtle UI detents, pin clicks, drawer transitions, verdict chimes, and ambient recon feedback (toggled via `AUDIO` control, safely handling autoplay policies).
+- **First-Timer Onboarding & Pocket Field Manual (`FieldManualModal.tsx`, `GuidedCoachNote.tsx`, `PanelQuestionBanner.tsx`, `src/lib/onboardingStorage.ts`)**:
+  - Accessible via `H` (or `FIELD MANUAL [H]`), with `crash_court_onboarding_v1` `localStorage` persistence so returning investigators are never blocked.
+  - `GuidedCoachNote.tsx` provides non-spoiling step-by-step guidance (`GUIDE 1/4`–`4/4`) on `CC-01: Ghost Drift`.
+  - Every evidence panel displays a concise Recon Query plus a **Normal vs. Suspicious** baseline threshold before reading charts (`PanelQuestionBanner.tsx`).
