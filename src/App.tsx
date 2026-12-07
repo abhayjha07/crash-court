@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { CaseBrief } from './components/CaseBrief';
 import { CaseDesk } from './components/CaseDesk';
 import { ResultScreen } from './components/ResultScreen';
 import { Workspace } from './components/Workspace';
 import { HANDCRAFTED_CASES, getCaseById } from './data/handcraftedCases';
+import { MAX_SEED, MIN_SEED, generateCase, isProceduralCaseId } from './domain/caseGenerator';
 import { evaluateVerdict } from './domain/scoring';
-import type { CauseId, VerdictResult } from './domain/types';
+import type { CaseData, CauseId, Difficulty, VerdictResult } from './domain/types';
 import {
   type ProgressMap,
   loadCaseProgress,
   recordVerdictProgress,
 } from './lib/progressStorage';
+import { parseCaseQuery, syncUrlToCase } from './lib/urlSeed';
 
 type Screen =
   | { kind: 'desk' }
@@ -19,19 +21,56 @@ type Screen =
   | { kind: 'workspace'; caseId: string; reviewMode: boolean; initialTimeSec?: number }
   | { kind: 'result'; caseId: string };
 
+interface InitialRouteState {
+  screen: Screen;
+  generatedCases: Record<string, CaseData>;
+}
+
+function getInitialRouteState(): InitialRouteState {
+  if (typeof window === 'undefined') {
+    return { screen: { kind: 'desk' }, generatedCases: {} };
+  }
+  const parsed = parseCaseQuery(window.location.search);
+  if (!parsed) {
+    return { screen: { kind: 'desk' }, generatedCases: {} };
+  }
+  const generated = generateCase(parsed.seed, parsed.difficulty);
+  return {
+    screen: { kind: 'brief', caseId: generated.id },
+    generatedCases: { [generated.id]: generated },
+  };
+}
+
 export function App() {
-  const [screen, setScreen] = useState<Screen>({ kind: 'desk' });
+  const [initialRoute] = useState<InitialRouteState>(() => getInitialRouteState());
+  const [screen, setScreen] = useState<Screen>(initialRoute.screen);
+  const [generatedCases, setGeneratedCases] = useState<Record<string, CaseData>>(
+    initialRoute.generatedCases,
+  );
   const [progressByCase, setProgressByCase] = useState<ProgressMap>(() => loadCaseProgress());
   const [pinnedByCase, setPinnedByCase] = useState<Record<string, ReadonlySet<string>>>({});
   const [resultsByCase, setResultsByCase] = useState<Record<string, VerdictResult>>({});
 
+  const resolveCaseById = (caseId: string): CaseData | undefined =>
+    generatedCases[caseId] ?? getCaseById(caseId);
+
   const activeCase =
-    screen.kind === 'desk' ? undefined : getCaseById(screen.caseId);
+    screen.kind === 'desk' ? undefined : resolveCaseById(screen.caseId);
+
+  useEffect(() => {
+    syncUrlToCase(screen.kind === 'desk' ? null : (activeCase ?? null));
+  }, [screen.kind, activeCase]);
 
   const activePins =
     activeCase ? (pinnedByCase[activeCase.id] ?? new Set<string>()) : new Set<string>();
 
   const activeResult = activeCase ? resultsByCase[activeCase.id] : undefined;
+
+  const handleOpenGeneratedCase = (seed: number, difficulty: Difficulty) => {
+    const created = generateCase(seed, difficulty);
+    setGeneratedCases((prev) => ({ ...prev, [created.id]: created }));
+    setScreen({ kind: 'brief', caseId: created.id });
+  };
 
   const handleTogglePin = (caseId: string, clueId: string) => {
     setPinnedByCase((prev) => {
@@ -54,7 +93,7 @@ export function App() {
   };
 
   const handleSubmitVerdict = (caseId: string, selectedCause: CauseId) => {
-    const targetCase = getCaseById(caseId);
+    const targetCase = resolveCaseById(caseId);
     if (!targetCase) {
       return;
     }
@@ -80,6 +119,9 @@ export function App() {
   };
 
   const getNextCase = (caseId: string) => {
+    if (isProceduralCaseId(caseId)) {
+      return undefined;
+    }
     const idx = HANDCRAFTED_CASES.findIndex((c) => c.id === caseId);
     if (idx < 0 || idx + 1 >= HANDCRAFTED_CASES.length) {
       return undefined;
@@ -98,6 +140,7 @@ export function App() {
           cases={HANDCRAFTED_CASES}
           progressByCase={progressByCase}
           onSelectCase={(caseId) => setScreen({ kind: 'brief', caseId })}
+          onGenerateCase={handleOpenGeneratedCase}
         />
       ) : screen.kind === 'brief' ? (
         <CaseBrief
@@ -129,6 +172,14 @@ export function App() {
           onRetryCase={() => handleRetryCase(activeCase.id)}
           onNextCase={
             nextCase ? () => setScreen({ kind: 'brief', caseId: nextCase.id }) : undefined
+          }
+          onNewRandomCase={
+            isProceduralCaseId(activeCase.id)
+              ? () => {
+                  const randomSeed = Math.floor(Math.random() * MAX_SEED) + MIN_SEED;
+                  handleOpenGeneratedCase(randomSeed, activeCase.difficulty);
+                }
+              : undefined
           }
           onBackToDesk={() => setScreen({ kind: 'desk' })}
         />

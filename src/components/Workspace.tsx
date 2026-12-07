@@ -14,10 +14,12 @@ import {
   Radio,
   RotateCcw,
 } from 'lucide-react';
+import { isProceduralCaseId } from '../domain/caseGenerator';
 import { interpolateTelemetryFrame } from '../domain/replayMath';
 import { EVIDENCE_PANELS, SUBSYSTEMS, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
 import type { CaseData, CauseId, ComponentId, EvidencePanelId } from '../domain/types';
 import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
+import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { EvidencePinboard } from './EvidencePinboard';
 import { VerdictModal } from './VerdictModal';
 import { FlightPathPanel } from './panels/FlightPathPanel';
@@ -246,13 +248,24 @@ export function Workspace({
           >
             Brief
           </button>
-          <div className="flex items-center gap-2 pl-1">
+          <div className="flex flex-wrap items-center gap-2 pl-1">
             <span className="rounded border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#38BDF8]">
               {caseData.code}
             </span>
             <h1 className="text-sm font-semibold text-[#E5E7EB] sm:text-base">
               {caseData.title}
             </h1>
+            {isProceduralCaseId(caseData.id) && (
+              <>
+                <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
+                <CopyCaseLinkButton
+                  seed={caseData.seed}
+                  difficulty={caseData.difficulty}
+                  label="Copy Case Link"
+                  compact
+                />
+              </>
+            )}
           </div>
         </div>
 

@@ -1,5 +1,7 @@
 import { ArrowLeft, ArrowRight, Calendar, Clock, FileText, MapPin, MessageSquareQuote } from 'lucide-react';
+import { isProceduralCaseId } from '../domain/caseGenerator';
 import type { CaseData } from '../domain/types';
+import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 
 interface CaseBriefProps {
   caseData: CaseData;
@@ -26,13 +28,24 @@ export function CaseBrief({
       <article className="rounded-lg border border-[#1F2937] bg-[#11161D] p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] pb-5">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#38BDF8]">
                 {caseData.code}
               </span>
               <span className="font-mono text-xs text-[#94A3B8] uppercase">
                 DIFFICULTY: {caseData.difficulty}
               </span>
+              {isProceduralCaseId(caseData.id) && (
+                <>
+                  <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
+                  <CopyCaseLinkButton
+                    seed={caseData.seed}
+                    difficulty={caseData.difficulty}
+                    label="Copy Case Link"
+                    compact
+                  />
+                </>
+              )}
             </div>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#E5E7EB]">
               {caseData.title} — Preliminary Incident Brief

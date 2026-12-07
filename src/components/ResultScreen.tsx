@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Dices,
   Pause,
   Play,
   RotateCcw,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { isProceduralCaseId } from '../domain/caseGenerator';
 import {
   buildPostVerdictMarkers,
   interpolateTelemetryFrame,
@@ -26,6 +28,7 @@ import {
 import { getCauseMeta, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
 import type { CaseData, ClueDefinition, ComponentId, VerdictResult } from '../domain/types';
 import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
+import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { SceneContainer } from './scene/SceneContainer';
 
 interface ResultScreenProps {
@@ -35,6 +38,7 @@ interface ResultScreenProps {
   onInspectFaultMoment: () => void;
   onRetryCase: () => void;
   onNextCase?: () => void;
+  onNewRandomCase?: () => void;
   onBackToDesk: () => void;
 }
 
@@ -112,6 +116,7 @@ export function ResultScreen({
   onInspectFaultMoment,
   onRetryCase,
   onNextCase,
+  onNewRandomCase,
   onBackToDesk,
 }: ResultScreenProps) {
   const selectedCauseMeta = getCauseMeta(result.selectedCause);
@@ -184,6 +189,17 @@ export function ResultScreen({
               >
                 {solved ? 'CASE SOLVED' : 'REVIEW REQUIRED'}
               </span>
+              {isProceduralCaseId(caseData.id) && (
+                <>
+                  <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
+                  <CopyCaseLinkButton
+                    seed={caseData.seed}
+                    difficulty={caseData.difficulty}
+                    label="Copy Case Link"
+                    compact
+                  />
+                </>
+              )}
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-[#E5E7EB]">
               {caseData.title} — Official Docket Summary
@@ -564,15 +580,27 @@ export function ResultScreen({
             Retry Case
           </button>
 
-          {nextCase && onNextCase && (
+          {isProceduralCaseId(caseData.id) && onNewRandomCase ? (
             <button
               type="button"
-              onClick={onNextCase}
+              onClick={onNewRandomCase}
               className="inline-flex items-center gap-1.5 rounded-md border border-[#38BDF8]/60 bg-[#38BDF8]/20 px-4 py-2 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/30"
             >
-              Next Case ({nextCase.code})
-              <ArrowRight className="h-4 w-4" />
+              <Dices className="h-3.5 w-3.5" />
+              New Random Case ({caseData.difficulty.toUpperCase()})
             </button>
+          ) : (
+            nextCase &&
+            onNextCase && (
+              <button
+                type="button"
+                onClick={onNextCase}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#38BDF8]/60 bg-[#38BDF8]/20 px-4 py-2 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/30"
+              >
+                Next Case ({nextCase.code})
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )
           )}
         </div>
       </footer>
