@@ -3,10 +3,7 @@ import {
   Activity,
   ArrowLeft,
   BatteryCharging,
-  Box,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Compass,
   Cpu,
   Fan,
@@ -17,7 +14,7 @@ import {
   Radio,
   RotateCcw,
 } from 'lucide-react';
-import { EVIDENCE_PANELS, SUBSYSTEMS, getPanelMeta } from '../domain/subsystems';
+import { EVIDENCE_PANELS, SUBSYSTEMS, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
 import { TELEMETRY_STEP_SEC, getFrameAtTime } from '../domain/telemetryBuilder';
 import type { CaseData, CauseId, ComponentId, EvidencePanelId } from '../domain/types';
 import { EvidencePinboard } from './EvidencePinboard';
@@ -27,6 +24,7 @@ import { GpsImuPanel } from './panels/GpsImuPanel';
 import { MessageLogPanel } from './panels/MessageLogPanel';
 import { TimelinePanel } from './panels/TimelinePanel';
 import { VibrationPanel } from './panels/VibrationPanel';
+import { SceneContainer } from './scene/SceneContainer';
 
 interface WorkspaceProps {
   caseData: CaseData;
@@ -75,7 +73,7 @@ export function Workspace({
   );
   const [currentTimeSec, setCurrentTimeSec] = useState<number>(initialTimeSec);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [viewportCollapsed, setViewportCollapsed] = useState(true);
+  const [focusSeq, setFocusSeq] = useState(0);
   const [isVerdictModalOpen, setIsVerdictModalOpen] = useState(false);
 
   const scrubberId = useId();
@@ -88,6 +86,7 @@ export function Workspace({
     setInspectedSubsystems(new Set<ComponentId>(['flight_controller']));
     setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, initialTimeSec)));
     setIsPlaying(false);
+    setFocusSeq(0);
     setIsVerdictModalOpen(false);
   }, [caseData.id, initialTimeSec, maxDurationSec]);
 
@@ -123,6 +122,9 @@ export function Workspace({
       ) {
         return;
       }
+      if (document.querySelector('dialog[open]') !== null) {
+        return;
+      }
       if (event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
@@ -150,9 +152,11 @@ export function Workspace({
     [caseData.clues, activePanel],
   );
 
-  const handleSelectSubsystem = (subsystemId: ComponentId, defaultPanel: EvidencePanelId) => {
+  const handleSelectSubsystem = (subsystemId: ComponentId, defaultPanel?: EvidencePanelId) => {
+    const targetPanel = defaultPanel ?? getSubsystemMeta(subsystemId).defaultPanel;
     setSelectedSubsystem(subsystemId);
-    setActivePanel(defaultPanel);
+    setActivePanel(targetPanel);
+    setFocusSeq((prev) => prev + 1);
     setInspectedSubsystems((prev) => {
       if (prev.has(subsystemId)) {
         return prev;
@@ -400,45 +404,22 @@ export function Workspace({
               })}
             </div>
           </div>
-
-          {/* Collapsible 3D Wreckage Viewport Placeholder (Step 3) */}
-          <div className="rounded-lg border border-[#1F2937] bg-[#11161D]">
-            <button
-              type="button"
-              onClick={() => setViewportCollapsed((prev) => !prev)}
-              aria-expanded={!viewportCollapsed}
-              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
-            >
-              <span className="flex items-center gap-2 text-xs font-semibold text-[#94A3B8]">
-                <Box className="h-3.5 w-3.5 text-[#38BDF8]" />
-                3D Wreckage Viewport (Step 3)
-              </span>
-              {viewportCollapsed ? (
-                <ChevronDown className="h-4 w-4 text-[#94A3B8]" />
-              ) : (
-                <ChevronUp className="h-4 w-4 text-[#94A3B8]" />
-              )}
-            </button>
-            {!viewportCollapsed && (
-              <div className="border-t border-[#1F2937] p-3">
-                <div className="flex h-36 flex-col items-center justify-center rounded border border-dashed border-[#1F2937] bg-[#0B0F14] p-3 text-center">
-                  <Box className="h-6 w-6 text-[#94A3B8]/70" />
-                  <p className="mt-2 text-xs font-medium text-[#E5E7EB]">
-                    Procedural 3D Crash Diorama
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-[#94A3B8]">
-                    Site: {caseData.crashSitePose.environment} · Pose{' '}
-                    {caseData.crashSitePose.rotationDeg.join('°/')}°
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
         </aside>
 
-        {/* Center Column: 5 Interactive Evidence Panels */}
-        <main className="rounded-lg border border-[#1F2937] bg-[#11161D] lg:col-span-6">
-          {/* Accessible Tablist */}
+        {/* Center Column: Live 3D Crash Viewport + 5 Interactive Evidence Panels */}
+        <main className="space-y-4 lg:col-span-6">
+          <SceneContainer
+            caseId={caseData.id}
+            crashSitePose={caseData.crashSitePose}
+            selectedSubsystem={selectedSubsystem}
+            inspectedSubsystems={inspectedSubsystems}
+            focusSeq={focusSeq}
+            focusFromExternal={true}
+            onSelectSubsystem={(id) => handleSelectSubsystem(id)}
+          />
+
+          <div className="rounded-lg border border-[#1F2937] bg-[#11161D]">
+            {/* Accessible Tablist */}
           <div
             role="tablist"
             aria-label="Forensic Evidence Panels"
@@ -555,6 +536,7 @@ export function Workspace({
                 onJumpToTime={handleJumpToTime}
               />
             )}
+          </div>
           </div>
         </main>
 
