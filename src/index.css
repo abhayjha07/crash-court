@@ -2,26 +2,38 @@
 
 :root {
   color-scheme: dark;
-  accent-color: #38bdf8;
-  --bg-base: #0b0f14;
-  --bg-panel: #11161d;
-  --border-subtle: #1f2937;
-  --text-primary: #e5e7eb;
-  --text-muted: #94a3b8;
-  --accent-telemetry: #38bdf8;
-  --accent-warn: #f59e0b;
-  --accent-critical: #ef4444;
-  --scrollbar-track: #0b0f14;
-  --scrollbar-thumb: #334155;
+  --desk-bg: #1a1612;
+  --paper: #e8dcc2;
+  --paper-light: #f2e9d5;
+  --paper-edge: #c9b99b;
+  --ink: #2b2118;
+  --ink-muted: #6b5b4a;
+  --evidence-orange: #e4572e;
+  --brass: #d9a441;
+  --forest: #5e7f5a;
+  --stamp-red: #b3261e;
+  --slate-blue: #4c6e8a;
+
+  accent-color: var(--evidence-orange);
+  --scrollbar-track: #241d17;
+  --scrollbar-thumb: #6b5b4a;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--bg-base);
-    color: var(--text-primary);
+    background-color: var(--desk-bg);
+    color: var(--paper);
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
     min-height: 100%;
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   }
 
   button:not(:disabled),
@@ -31,12 +43,127 @@
   }
 
   :focus-visible {
-    outline: 2px solid #38bdf8;
+    outline: 2px solid var(--evidence-orange);
     outline-offset: 2px;
   }
 }
 
-/* Native <dialog> modal scroll containment per Modern Web Guidance */
+.font-stamp {
+  font-family: "Special Elite", "Courier New", monospace;
+}
+
+.font-handwriting {
+  font-family: "Caveat", cursive;
+}
+
+/* Aged paper outer frame with subtle SVG fiber grain (kept off charts for razor-sharp legibility) */
+.paper-surface {
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  color: var(--ink);
+  border-color: var(--paper-edge);
+}
+
+/* Clean graph-paper canvas for charts and tables */
+.graph-paper {
+  background-color: var(--paper-light);
+  background-image:
+    linear-gradient(to right, rgba(169, 152, 122, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(169, 152, 122, 0.22) 1px, transparent 1px);
+  background-size: 16px 16px;
+  color: var(--ink);
+}
+
+/* Manila/brass evidence tag with punched eyelet hole */
+.brass-tag {
+  position: relative;
+  padding-left: 1.35rem;
+  border: 1px solid #b5842a;
+  background-color: #f3dfad;
+  color: var(--ink);
+}
+
+.brass-tag::before {
+  content: "";
+  position: absolute;
+  left: 0.42rem;
+  top: 50%;
+  width: 0.44rem;
+  height: 0.44rem;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background-color: var(--desk-bg);
+  border: 1px solid #9f6f1b;
+}
+
+/* 35mm film-strip perforation edge for replay scrubber */
+.film-strip-bar {
+  background-color: rgba(26, 22, 18, 0.94);
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent 10px,
+      rgba(232, 220, 194, 0.16) 10px,
+      rgba(232, 220, 194, 0.16) 16px,
+      transparent 16px,
+      transparent 22px
+    );
+  background-size: 100% 4px;
+  background-repeat: no-repeat;
+  background-position: top center;
+}
+
+/* Subtle paper-context scrollbar */
+.paper-scroll {
+  scrollbar-color: #9b886c #dfd0b1;
+}
+
+@supports not (scrollbar-color: auto) {
+  .forensic-scroll::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  .forensic-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  .forensic-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+  }
+  .paper-scroll::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  .paper-scroll::-webkit-scrollbar-track {
+    background: #dfd0b1;
+  }
+  .paper-scroll::-webkit-scrollbar-thumb {
+    background: #9b886c;
+  }
+}
+
+/* Flying clue tag animation toward bottom-left Evidence Bag */
+@keyframes fly-to-bag {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-2deg);
+  }
+  65% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--fly-dx, -320px) * 0.72), calc(var(--fly-dy, 220px) * 0.55), 0)
+      scale(0.92) rotate(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--fly-dx, -420px), var(--fly-dy, 300px), 0) scale(0.45) rotate(-14deg);
+  }
+}
+
+.animate-fly-to-bag {
+  animation: fly-to-bag 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Native <dialog> modal scroll containment */
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -44,21 +171,6 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(5 8 12 / 0.78);
+  background: rgba(16, 12, 9, 0.8);
   backdrop-filter: blur(4px);
-}
-
-/* Legacy scrollbar fallback when scrollbar-color is unsupported */
-@supports not (scrollbar-color: auto) {
-  .forensic-scroll::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  .forensic-scroll::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-  .forensic-scroll::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 4px;
-  }
 }

@@ -15,10 +15,11 @@ interface CrashSceneCanvasProps {
   showGpsTrack: boolean;
   followDrone: boolean;
   showVerdictMarkers: boolean;
-  selectedSubsystem: ComponentId;
+  selectedSubsystem: ComponentId | null;
   hoveredSubsystem: ComponentId | null;
   inspectedSubsystems: ReadonlySet<ComponentId>;
   xrayMode: boolean;
+  qualityMode: 'high' | 'low';
   focusRequest: CameraFocusRequest;
   onSelectSubsystem: (id: ComponentId) => void;
   onHoverSubsystem: (id: ComponentId | null) => void;
@@ -37,6 +38,7 @@ export default function CrashSceneCanvas({
   hoveredSubsystem,
   inspectedSubsystems,
   xrayMode,
+  qualityMode,
   focusRequest,
   onSelectSubsystem,
   onHoverSubsystem,
@@ -67,17 +69,19 @@ export default function CrashSceneCanvas({
     return [pt[0], Math.max(minY, pt[1]), pt[2]];
   }, [sceneMode, caseData.frames, currentTimeSec, projection]);
 
+  const shadowsEnabled = qualityMode === 'high';
+
   return (
     <Canvas
-      shadows
-      dpr={[1, 1.5]}
+      shadows={shadowsEnabled}
+      dpr={shadowsEnabled ? [1, 1.5] : 1}
       camera={{
         position: OVERVIEW_CAMERA_PRESET.position,
         fov: 42,
         near: 0.1,
-        far: 80,
+        far: 90,
       }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: shadowsEnabled, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         cleanupContextListenerRef.current?.();
         const el = gl.domElement;
@@ -92,13 +96,20 @@ export default function CrashSceneCanvas({
       }}
       onPointerMissed={() => onHoverSubsystem(null)}
     >
-      <color attach="background" args={['#0B0F14']} />
+      <color
+        attach="background"
+        args={[sceneMode === 'replay' ? '#243242' : '#73584A']}
+      />
       <fog
         attach="fog"
-        args={sceneMode === 'replay' ? ['#0B0F14', 18, 52] : ['#0B0F14', 8, 22]}
+        args={sceneMode === 'replay' ? ['#2A3B4E', 18, 54] : ['#73584A', 12, 34]}
       />
 
-      <CrashDiorama environment={caseData.crashSitePose.environment} />
+      <CrashDiorama
+        environment={caseData.crashSitePose.environment}
+        sceneMode={sceneMode}
+        shadowsEnabled={shadowsEnabled}
+      />
 
       {sceneMode === 'wreckage' ? (
         <ProceduralDrone
@@ -107,6 +118,8 @@ export default function CrashSceneCanvas({
           hoveredSubsystem={hoveredSubsystem}
           inspectedSubsystems={inspectedSubsystems}
           xrayMode={xrayMode}
+          shadowsEnabled={shadowsEnabled}
+          showInspectionPulse={true}
           onSelectSubsystem={onSelectSubsystem}
           onHoverSubsystem={onHoverSubsystem}
         />
@@ -121,6 +134,7 @@ export default function CrashSceneCanvas({
           hoveredSubsystem={hoveredSubsystem}
           inspectedSubsystems={inspectedSubsystems}
           xrayMode={xrayMode}
+          shadowsEnabled={shadowsEnabled}
           onSelectSubsystem={onSelectSubsystem}
           onHoverSubsystem={onHoverSubsystem}
           onJumpToTime={onJumpToTime}

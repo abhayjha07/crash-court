@@ -12,6 +12,7 @@ import { SENSOR_PRIMARY_GYRO_DELTA_DEG } from '../../domain/forensicThresholds';
 import { NOMINAL_RESIDUAL_LIMIT_M } from '../../domain/telemetryBuilder';
 import type { ClueDefinition, TelemetryFrame } from '../../domain/types';
 import { ClueStrip } from '../ClueStrip';
+import { PanelQuestionBanner } from './PanelQuestionBanner';
 
 interface GpsImuPanelProps {
   frames: readonly TelemetryFrame[];
@@ -23,6 +24,7 @@ interface GpsImuPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
+  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -36,13 +38,11 @@ export function GpsImuPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
+  onPinTrigger,
   onJumpToTime,
 }: GpsImuPanelProps) {
-  const isResidualHigh = activeFrame.gpsImuResidualM > NOMINAL_RESIDUAL_LIMIT_M;
-  const velDelta = Math.abs(activeFrame.gpsVelMs - activeFrame.imuVelMs);
-  const gyroDelta = activeFrame.gyroAccelDeltaDeg;
-  const isGyroDeltaCrit = gyroDelta >= SENSOR_PRIMARY_GYRO_DELTA_DEG;
-  const isGyroDeltaWarn = gyroDelta >= 8 && !isGyroDeltaCrit;
+  const residualAlert = activeFrame.gpsImuResidualM >= NOMINAL_RESIDUAL_LIMIT_M;
+  const gyroAlert = activeFrame.gyroAccelDeltaDeg >= SENSOR_PRIMARY_GYRO_DELTA_DEG;
 
   const chartData = frames.map((f) => ({
     t: f.t,
@@ -51,219 +51,108 @@ export function GpsImuPanel({
   }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 text-[#2B2118]">
+      <PanelQuestionBanner question="Does GPS velocity/position agree with onboard inertial (IMU) readings?" />
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">GPS–IMU RESIDUAL</div>
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            GPS–IMU RESIDUAL
+          </div>
           <div
             className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-              activeFrame.gpsImuResidualM > 10
-                ? 'text-[#EF4444]'
-                : isResidualHigh
-                  ? 'text-[#F59E0B]'
-                  : 'text-[#38BDF8]'
+              residualAlert ? 'text-[#B3261E]' : 'text-[#2B2118]'
             }`}
           >
             {activeFrame.gpsImuResidualM.toFixed(2)} m
           </div>
         </div>
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">IMU VELOCITY</div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#E5E7EB]">
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            IMU VELOCITY
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#2B2118]">
             {activeFrame.imuVelMs.toFixed(2)} m/s
           </div>
         </div>
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">GPS VELOCITY</div>
-          <div
-            className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-              velDelta > 1.2 ? 'text-[#F59E0B]' : 'text-[#E5E7EB]'
-            }`}
-          >
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            GPS VELOCITY
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#4C6E8A]">
             {activeFrame.gpsVelMs.toFixed(2)} m/s
           </div>
         </div>
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">EKF POS STATUS</div>
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            EKF POS STATUS
+          </div>
           <div
-            className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-              isResidualHigh ? 'text-[#EF4444]' : 'text-emerald-400'
+            className={`mt-0.5 font-mono text-sm font-semibold ${
+              residualAlert ? 'text-[#B3261E]' : 'text-[#5E7F5A]'
             }`}
           >
-            {isResidualHigh ? 'DIVERGENT' : 'NOMINAL LOCK'}
+            {residualAlert ? 'INNOVATION HIGH' : 'NOMINAL'}
           </div>
         </div>
       </div>
 
-      {/* GPS vs IMU Position Residual Chart */}
-      <div className="rounded-md border border-[#1F2937] bg-[#0B0F14] p-3">
+      {/* GPS-IMU Position Residual Chart */}
+      <div className="graph-paper rounded-[2px] border border-[#C9B99B] p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase">
-            GPS vs IMU Position Residual (m)
+          <h3 className="font-stamp text-[11px] tracking-wider text-[#2B2118] uppercase">
+            GPS–IMU Position Residual (m)
           </h3>
-          <span className="font-mono text-[11px] tabular-nums text-[#94A3B8]">
-            Nominal Limit: {NOMINAL_RESIDUAL_LIMIT_M.toFixed(1)} m · Cursor: {currentTimeSec.toFixed(1)}s
-          </span>
+          <div className="flex items-center gap-3 font-mono text-[10px] text-[#6B5B4A]">
+            <span className="text-[#E4572E]">
+              Threshold: {NOMINAL_RESIDUAL_LIMIT_M.toFixed(1)}m
+            </span>
+            <span className="font-semibold tabular-nums text-[#2B2118]">
+              t = {currentTimeSec.toFixed(1)}s
+            </span>
+          </div>
         </div>
         <div className="h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-              <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
+              <defs>
+                <linearGradient id="residualInkFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#2B2118" stopOpacity={0.28} />
+                  <stop offset="95%" stopColor="#2B2118" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="#D8CBB0" strokeDasharray="3 3" />
               <XAxis
                 dataKey="t"
                 type="number"
                 domain={[0, 'dataMax']}
-                stroke="#94A3B8"
-                tick={{ fontSize: 11, fill: '#94A3B8' }}
+                stroke="#6B5B4A"
+                tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
                 tickFormatter={(v: number) => `${v}s`}
               />
               <YAxis
-                stroke="#94A3B8"
-                tick={{ fontSize: 11, fill: '#94A3B8' }}
+                stroke="#6B5B4A"
+                tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
                 unit="m"
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#11161D',
-                  border: '1px solid #1F2937',
-                  borderRadius: '6px',
+                  backgroundColor: '#1A1612',
+                  border: '1px solid #D9A441',
+                  borderRadius: '2px',
                   fontSize: '12px',
-                  color: '#E5E7EB',
+                  fontFamily: 'IBM Plex Mono, monospace',
+                  color: '#E8DCC2',
                 }}
                 labelFormatter={(label) => `t = ${label}s`}
               />
               <ReferenceLine
                 y={NOMINAL_RESIDUAL_LIMIT_M}
-                stroke="#F59E0B"
+                stroke="#E4572E"
                 strokeDasharray="4 4"
                 label={{
-                  value: 'Nominal Limit (2.5m)',
-                  fill: '#F59E0B',
-                  fontSize: 11,
-                  position: 'insideTopLeft',
-                }}
-              />
-              {postVerdictReview && (
-                <ReferenceLine
-                  x={faultOnsetSec}
-                  stroke="#F59E0B"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 2"
-                  label={{
-                    value: 'Onset',
-                    fill: '#F59E0B',
-                    fontSize: 10,
-                    position: 'insideTopRight',
-                  }}
-                />
-              )}
-              {postVerdictReview && (
-                <ReferenceLine
-                  x={impactSec}
-                  stroke="#EF4444"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 2"
-                  label={{
-                    value: 'Impact',
-                    fill: '#EF4444',
-                    fontSize: 10,
-                    position: 'insideBottomRight',
-                  }}
-                />
-              )}
-              <ReferenceLine
-                x={currentTimeSec}
-                stroke="#38BDF8"
-                strokeWidth={1.5}
-                strokeDasharray="3 3"
-              />
-              <Area
-                type="monotone"
-                dataKey="gpsImuResidualM"
-                name="GPS–IMU Residual (m)"
-                stroke="#38BDF8"
-                fill="#38BDF8"
-                fillOpacity={0.18}
-                strokeWidth={2}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Gyro vs Accel Attitude Consistency Check */}
-      <div className="rounded-md border border-[#1F2937] bg-[#0B0F14] p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase">
-              Gyro vs Accel Attitude Check (°)
-            </h3>
-            <p className="mt-0.5 text-[11px] text-[#94A3B8]">
-              Compares integrated MEMS gyro tilt against the accelerometer reference. Sustained{' '}
-              <span className="font-mono">≥ 18°</span> split indicates gyro corruption.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={`rounded border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-                isGyroDeltaCrit
-                  ? 'border-[#EF4444]/50 bg-[#EF4444]/15 text-[#EF4444]'
-                  : isGyroDeltaWarn
-                    ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#F59E0B]'
-                    : 'border-[#1F2937] bg-[#11161D] text-[#38BDF8]'
-              }`}
-            >
-              Δ {gyroDelta.toFixed(1)}°
-            </span>
-            <span
-              className={`font-mono text-[11px] font-semibold ${
-                isGyroDeltaCrit
-                  ? 'text-[#EF4444]'
-                  : isGyroDeltaWarn
-                    ? 'text-[#F59E0B]'
-                    : 'text-emerald-400'
-              }`}
-            >
-              {isGyroDeltaCrit ? 'CORRUPTED' : isGyroDeltaWarn ? 'ELEVATED' : 'AGREE'}
-            </span>
-          </div>
-        </div>
-
-        <div className="h-36 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 6, right: 12, left: -12, bottom: 2 }}>
-              <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" />
-              <XAxis
-                dataKey="t"
-                type="number"
-                domain={[0, 'dataMax']}
-                stroke="#94A3B8"
-                tick={{ fontSize: 11, fill: '#94A3B8' }}
-                tickFormatter={(v: number) => `${v}s`}
-              />
-              <YAxis
-                stroke="#94A3B8"
-                tick={{ fontSize: 11, fill: '#94A3B8' }}
-                unit="°"
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#11161D',
-                  border: '1px solid #1F2937',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  color: '#E5E7EB',
-                }}
-                labelFormatter={(label) => `t = ${label}s`}
-              />
-              <ReferenceLine
-                y={8}
-                stroke="#F59E0B"
-                strokeDasharray="4 4"
-                label={{
-                  value: 'Nominal < 8°',
-                  fill: '#F59E0B',
+                  value: `Limit (${NOMINAL_RESIDUAL_LIMIT_M}m)`,
+                  fill: '#E4572E',
                   fontSize: 10,
                   position: 'insideTopLeft',
                 }}
@@ -271,7 +160,7 @@ export function GpsImuPanel({
               {postVerdictReview && (
                 <ReferenceLine
                   x={faultOnsetSec}
-                  stroke="#F59E0B"
+                  stroke="#B47B1B"
                   strokeWidth={1.5}
                   strokeDasharray="4 2"
                 />
@@ -279,25 +168,123 @@ export function GpsImuPanel({
               {postVerdictReview && (
                 <ReferenceLine
                   x={impactSec}
-                  stroke="#EF4444"
+                  stroke="#B3261E"
                   strokeWidth={1.5}
                   strokeDasharray="4 2"
                 />
               )}
               <ReferenceLine
                 x={currentTimeSec}
-                stroke="#38BDF8"
+                stroke="#E4572E"
+                strokeWidth={1.5}
+                strokeDasharray="3 3"
+              />
+              <Area
+                type="monotone"
+                dataKey="gpsImuResidualM"
+                name="GPS–IMU Residual (m)"
+                stroke="#2B2118"
+                strokeWidth={2}
+                fill="url(#residualInkFill)"
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Gyro vs Accel Attitude Cross-Check */}
+      <div className="graph-paper rounded-[2px] border border-[#C9B99B] p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-stamp text-[11px] tracking-wider text-[#2B2118] uppercase">
+            Gyro vs Accel Attitude Check (°)
+          </h3>
+          <div className="flex items-center gap-3 font-mono text-[10px]">
+            <span className="text-[#6B5B4A]">Nominal ≤ 8°</span>
+            <span
+              className={`font-semibold tabular-nums ${
+                gyroAlert ? 'text-[#B3261E]' : 'text-[#5E7F5A]'
+              }`}
+            >
+              Δ = {activeFrame.gyroAccelDeltaDeg.toFixed(1)}°
+            </span>
+          </div>
+        </div>
+        <div className="h-44 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+              <defs>
+                <linearGradient id="gyroInkFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#E4572E" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#E4572E" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="#D8CBB0" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="t"
+                type="number"
+                domain={[0, 'dataMax']}
+                stroke="#6B5B4A"
+                tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
+                tickFormatter={(v: number) => `${v}s`}
+              />
+              <YAxis
+                stroke="#6B5B4A"
+                tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
+                unit="°"
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: '#1A1612',
+                  border: '1px solid #D9A441',
+                  borderRadius: '2px',
+                  fontSize: '12px',
+                  fontFamily: 'IBM Plex Mono, monospace',
+                  color: '#E8DCC2',
+                }}
+                labelFormatter={(label) => `t = ${label}s`}
+              />
+              <ReferenceLine y={8} stroke="#5E7F5A" strokeDasharray="4 4" />
+              <ReferenceLine
+                y={SENSOR_PRIMARY_GYRO_DELTA_DEG}
+                stroke="#B3261E"
+                strokeDasharray="4 4"
+                label={{
+                  value: `Aliasing Split (${SENSOR_PRIMARY_GYRO_DELTA_DEG}°)`,
+                  fill: '#B3261E',
+                  fontSize: 10,
+                  position: 'insideTopLeft',
+                }}
+              />
+              {postVerdictReview && (
+                <ReferenceLine
+                  x={faultOnsetSec}
+                  stroke="#B47B1B"
+                  strokeWidth={1.5}
+                  strokeDasharray="4 2"
+                />
+              )}
+              {postVerdictReview && (
+                <ReferenceLine
+                  x={impactSec}
+                  stroke="#B3261E"
+                  strokeWidth={1.5}
+                  strokeDasharray="4 2"
+                />
+              )}
+              <ReferenceLine
+                x={currentTimeSec}
+                stroke="#E4572E"
                 strokeWidth={1.5}
                 strokeDasharray="3 3"
               />
               <Area
                 type="monotone"
                 dataKey="gyroAccelDeltaDeg"
-                name="Gyro–Accel Delta (°)"
-                stroke="#38BDF8"
-                fill="#38BDF8"
-                fillOpacity={0.14}
+                name="Gyro vs Accel Delta (°)"
+                stroke="#4C6E8A"
                 strokeWidth={2}
+                fill="url(#gyroInkFill)"
                 isAnimationActive={false}
               />
             </AreaChart>
@@ -309,6 +296,7 @@ export function GpsImuPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
+        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

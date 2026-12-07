@@ -11,10 +11,11 @@ interface FlightReplayLayerProps {
   currentTimeSec: number;
   showGpsTrack: boolean;
   showVerdictMarkers: boolean;
-  selectedSubsystem: ComponentId;
+  selectedSubsystem: ComponentId | null;
   hoveredSubsystem: ComponentId | null;
   inspectedSubsystems: ReadonlySet<ComponentId>;
   xrayMode: boolean;
+  shadowsEnabled: boolean;
   onSelectSubsystem: (id: ComponentId) => void;
   onHoverSubsystem: (id: ComponentId | null) => void;
   onJumpToTime: (t: number) => void;
@@ -30,6 +31,7 @@ export function FlightReplayLayer({
   hoveredSubsystem,
   inspectedSubsystems,
   xrayMode,
+  shadowsEnabled,
   onSelectSubsystem,
   onHoverSubsystem,
   onJumpToTime,
@@ -85,7 +87,9 @@ export function FlightReplayLayer({
     [showVerdictMarkers, caseData, projection],
   );
 
-  const gpsLineColor = showVerdictMarkers ? '#F59E0B' : '#94A3B8';
+  // Palette: Brass (#D9A441) True IMU vs Slate-Blue (#4C6E8A) GPS (or Evidence-Orange #E4572E post-verdict)
+  const trueColor = '#D9A441';
+  const gpsLineColor = showVerdictMarkers ? '#E4572E' : '#4C6E8A';
   const showDivergenceTether =
     showVerdictMarkers && showGpsTrack && interpFrame.gpsImuResidualM > 2.0;
 
@@ -94,16 +98,16 @@ export function FlightReplayLayer({
       {/* Full True IMU Ghost Track */}
       <Line
         points={projection.truePoints}
-        color="#38BDF8"
+        color={trueColor}
         lineWidth={1.25}
         transparent
         opacity={0.28}
       />
 
       {/* Active Traversed True IMU Track */}
-      <Line points={traversedTrue} color="#38BDF8" lineWidth={3} />
+      <Line points={traversedTrue} color={trueColor} lineWidth={3} />
 
-      {/* Reported GPS Track (Neutral Pre-Verdict, Amber Post-Verdict) */}
+      {/* Reported GPS Track */}
       {showGpsTrack && (
         <>
           <Line
@@ -114,7 +118,7 @@ export function FlightReplayLayer({
             dashSize={0.35}
             gapSize={0.22}
             transparent
-            opacity={0.32}
+            opacity={0.36}
           />
           <Line
             points={traversedGps}
@@ -124,10 +128,9 @@ export function FlightReplayLayer({
             dashSize={0.32}
             gapSize={0.18}
           />
-          {/* GPS Reported Position Indicator Sphere */}
           <mesh position={gpsScenePos}>
             <sphereGeometry args={[0.14, 14, 14]} />
-            <meshBasicMaterial color={gpsLineColor} transparent opacity={0.85} />
+            <meshBasicMaterial color={gpsLineColor} transparent opacity={0.88} />
           </mesh>
         </>
       )}
@@ -136,7 +139,7 @@ export function FlightReplayLayer({
       {showDivergenceTether && (
         <Line
           points={[droneRenderPos, gpsScenePos]}
-          color="#F59E0B"
+          color="#E4572E"
           lineWidth={1.75}
           dashed
           dashSize={0.18}
@@ -144,28 +147,25 @@ export function FlightReplayLayer({
         />
       )}
 
-      {/* Ground Nadir Drop-Line & Shadow Marker under Airborne Drone */}
+      {/* Ground Nadir Drop-Line & Shadow Ring under Airborne Drone */}
       {droneRenderPos[1] > minClearanceY + 0.05 && (
         <>
           <Line
-            points={[
-              droneRenderPos,
-              [droneRenderPos[0], 0.02, droneRenderPos[2]],
-            ]}
-            color="#38BDF8"
+            points={[droneRenderPos, [droneRenderPos[0], 0.02, droneRenderPos[2]]]}
+            color={trueColor}
             lineWidth={1}
             dashed
             dashSize={0.14}
             gapSize={0.12}
             transparent
-            opacity={0.45}
+            opacity={0.48}
           />
           <mesh
             position={[droneRenderPos[0], 0.015, droneRenderPos[2]]}
             rotation={[-Math.PI / 2, 0, 0]}
           >
             <ringGeometry args={[0.16, 0.24, 20]} />
-            <meshBasicMaterial color="#38BDF8" transparent opacity={0.45} />
+            <meshBasicMaterial color={trueColor} transparent opacity={0.48} />
           </mesh>
         </>
       )}
@@ -177,17 +177,19 @@ export function FlightReplayLayer({
         hoveredSubsystem={hoveredSubsystem}
         inspectedSubsystems={inspectedSubsystems}
         xrayMode={xrayMode}
+        shadowsEnabled={shadowsEnabled}
         overridePosition={droneRenderPos}
         overrideRotationDeg={activeRotDeg}
         rotorsSpinning={!isImpacted}
         scale={1.25}
+        showInspectionPulse={false}
         onSelectSubsystem={onSelectSubsystem}
         onHoverSubsystem={onHoverSubsystem}
       />
 
       {/* Post-Verdict Anomaly Markers (STRICTLY HIDDEN BEFORE VERDICT) */}
       {verdictMarkers.map((marker, idx) => {
-        const colorHex = marker.tone === 'red' ? '#EF4444' : '#F59E0B';
+        const colorHex = marker.tone === 'red' ? '#B3261E' : '#E4572E';
         const tagPrefix =
           marker.kind === 'onset'
             ? 'ONSET'
@@ -198,12 +200,8 @@ export function FlightReplayLayer({
 
         return (
           <group key={marker.id}>
-            {/* Vertical Ground Beacon */}
             <Line
-              points={[
-                marker.scenePos,
-                [marker.scenePos[0], 0.02, marker.scenePos[2]],
-              ]}
+              points={[marker.scenePos, [marker.scenePos[0], 0.02, marker.scenePos[2]]]}
               color={colorHex}
               lineWidth={1.75}
               dashed
@@ -215,7 +213,7 @@ export function FlightReplayLayer({
               rotation={[-Math.PI / 2, 0, 0]}
             >
               <ringGeometry args={[0.18, 0.28, 20]} />
-              <meshBasicMaterial color={colorHex} transparent opacity={0.8} />
+              <meshBasicMaterial color={colorHex} transparent opacity={0.85} />
             </mesh>
             <mesh
               position={marker.scenePos}
@@ -228,7 +226,7 @@ export function FlightReplayLayer({
               <meshStandardMaterial
                 color={colorHex}
                 emissive={colorHex}
-                emissiveIntensity={0.85}
+                emissiveIntensity={0.8}
               />
             </mesh>
 
@@ -245,10 +243,10 @@ export function FlightReplayLayer({
                 type="button"
                 onClick={() => onJumpToTime(marker.t)}
                 title={`${marker.label} @ ${marker.t.toFixed(1)}s`}
-                className={`cursor-pointer rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap shadow-md backdrop-blur-xs transition-transform hover:scale-105 ${
+                className={`cursor-pointer border px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap shadow-md transition-transform hover:scale-105 ${
                   marker.tone === 'red'
-                    ? 'border-[#EF4444]/80 bg-[#0B0F14]/90 text-[#EF4444]'
-                    : 'border-[#F59E0B]/80 bg-[#0B0F14]/90 text-[#F59E0B]'
+                    ? 'border-[#B3261E] bg-[#1A1612]/95 text-[#F2E9D5]'
+                    : 'border-[#D9A441] bg-[#1A1612]/95 text-[#E8DCC2]'
                 }`}
               >
                 {tagPrefix} · {marker.t.toFixed(1)}s

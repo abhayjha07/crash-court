@@ -19,6 +19,7 @@ import {
 import { MOTOR_SATURATION_THRESHOLD_PCT } from '../../domain/telemetryBuilder';
 import type { ClueDefinition, TelemetryFrame, VibrationBin } from '../../domain/types';
 import { ClueStrip } from '../ClueStrip';
+import { PanelQuestionBanner } from './PanelQuestionBanner';
 
 interface VibrationPanelProps {
   spectrum: readonly VibrationBin[];
@@ -30,6 +31,7 @@ interface VibrationPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
+  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -43,6 +45,7 @@ export function VibrationPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
+  onPinTrigger,
   onJumpToTime,
 }: VibrationPanelProps) {
   let peakBin = spectrum[0];
@@ -78,95 +81,106 @@ export function VibrationPanel({
   }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 text-[#2B2118]">
+      <PanelQuestionBanner question="Are the motors running evenly, or do we see abnormal structural or acoustic frequency spikes?" />
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">VIBRATION RMS (t)</div>
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            VIBRATION RMS (t)
+          </div>
           <div
             className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-              activeFrame.vibrationRmsG > 0.5 ? 'text-[#EF4444]' : 'text-[#38BDF8]'
+              activeFrame.vibrationRmsG > 0.5 ? 'text-[#B3261E]' : 'text-[#2B2118]'
             }`}
           >
             {activeFrame.vibrationRmsG.toFixed(3)} g
           </div>
         </div>
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">FFT PEAK FREQ</div>
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            FFT PEAK FREQ
+          </div>
           <div
             className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
-              (peakBin?.magnitudeG ?? 0) > 0.4 ? 'text-[#EF4444]' : 'text-[#E5E7EB]'
+              (peakBin?.magnitudeG ?? 0) > 0.4 ? 'text-[#B3261E]' : 'text-[#2B2118]'
             }`}
           >
             {peakBin ? `${peakBin.freqHz} Hz (${peakBin.magnitudeG.toFixed(2)}g)` : '—'}
           </div>
         </div>
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">ATTITUDE (R / P / Y)</div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#E5E7EB]">
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            ATTITUDE (R / P / Y)
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#2B2118]">
             {activeFrame.attitudeDeg[0].toFixed(0)}° / {activeFrame.attitudeDeg[1].toFixed(0)}° /{' '}
             {activeFrame.attitudeDeg[2].toFixed(0)}°
           </div>
         </div>
-        <div className="rounded border border-[#1F2937] bg-[#0B0F14] p-2.5">
-          <div className="text-[11px] text-[#94A3B8]">PACK VOLTAGE</div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#E5E7EB]">
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">
+          <div className="font-mono text-[10px] font-medium text-[#6B5B4A]">
+            PACK VOLTAGE
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#2B2118]">
             {activeFrame.batteryV.toFixed(2)} V
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-3.5 lg:grid-cols-3">
         {/* FFT Spectrum */}
-        <div className="rounded-md border border-[#1F2937] bg-[#0B0F14] p-3 lg:col-span-2">
+        <div className="graph-paper rounded-[2px] border border-[#C9B99B] p-3 lg:col-span-2">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase">
+            <h3 className="font-stamp text-[11px] tracking-wider text-[#2B2118] uppercase">
               Frame Vibration FFT Spectrum (Hz vs g)
             </h3>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tabular-nums text-[#94A3B8]">
-              <span className="rounded border border-[#1F2937] bg-[#11161D] px-1.5 py-0.5">
-                Control/Aliasing: 8–28 Hz ({aliasBandPeakG.toFixed(2)}g)
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] tabular-nums text-[#6B5B4A]">
+              <span className="rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2] px-1.5 py-0.5">
+                Control/Alias: 8–28 Hz ({aliasBandPeakG.toFixed(2)}g)
               </span>
-              <span className="rounded border border-[#1F2937] bg-[#11161D] px-1.5 py-0.5">
+              <span className="rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2] px-1.5 py-0.5">
                 Motor 1x RPM: 115–180 Hz ({rpmBandPeakG.toFixed(2)}g)
               </span>
             </div>
           </div>
-          <div className="h-60 w-full">
+          <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={spectrumData} margin={{ top: 8, right: 8, left: -16, bottom: 4 }}>
-                <CartesianGrid stroke="#1F2937" strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="#D8CBB0" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="freqHz"
-                  stroke="#94A3B8"
-                  tick={{ fontSize: 11, fill: '#94A3B8' }}
+                  stroke="#6B5B4A"
+                  tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
                   tickFormatter={(v: number) => `${v}`}
                 />
                 <YAxis
-                  stroke="#94A3B8"
-                  tick={{ fontSize: 11, fill: '#94A3B8' }}
+                  stroke="#6B5B4A"
+                  tick={{ fontSize: 11, fill: '#2B2118', fontFamily: 'IBM Plex Mono' }}
                   domain={[0, 'auto']}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#11161D',
-                    border: '1px solid #1F2937',
-                    borderRadius: '6px',
+                    backgroundColor: '#1A1612',
+                    border: '1px solid #D9A441',
+                    borderRadius: '2px',
                     fontSize: '12px',
-                    color: '#E5E7EB',
+                    fontFamily: 'IBM Plex Mono, monospace',
+                    color: '#E8DCC2',
                   }}
                   labelFormatter={(label) => `${label} Hz`}
                 />
-                <ReferenceLine y={0.4} stroke="#F59E0B" strokeDasharray="4 4" />
+                <ReferenceLine y={0.4} stroke="#E4572E" strokeDasharray="4 4" />
                 <Bar dataKey="magnitudeG" name="Magnitude (g)" isAnimationActive={false}>
                   {spectrumData.map((entry) => (
                     <Cell
                       key={entry.freqHz}
                       fill={
                         entry.magnitudeG >= 0.75
-                          ? '#EF4444'
+                          ? '#B3261E'
                           : entry.magnitudeG >= 0.4
-                            ? '#F59E0B'
-                            : '#38BDF8'
+                            ? '#D9A441'
+                            : '#4C6E8A'
                       }
                     />
                   ))}
@@ -177,12 +191,12 @@ export function VibrationPanel({
         </div>
 
         {/* Live 4-motor PWM bars at scrubber t */}
-        <div className="rounded-md border border-[#1F2937] bg-[#0B0F14] p-3">
+        <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-3">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold tracking-wider text-[#94A3B8] uppercase">
+            <h3 className="font-stamp text-[11px] tracking-wider text-[#2B2118] uppercase">
               Motor PWM @ {currentTimeSec.toFixed(1)}s
             </h3>
-            <span className="font-mono text-[11px] tabular-nums text-[#94A3B8]">
+            <span className="font-mono text-[10px] tabular-nums text-[#6B5B4A]">
               Sat ≥ {MOTOR_SATURATION_THRESHOLD_PCT}%
             </span>
           </div>
@@ -194,9 +208,9 @@ export function VibrationPanel({
               return (
                 <div key={index} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-medium text-[#E5E7EB]">
+                    <span className="font-mono font-semibold text-[#2B2118]">
                       M{index + 1}{' '}
-                      <span className="text-[11px] text-[#94A3B8]">
+                      <span className="text-[11px] font-normal text-[#6B5B4A]">
                         {index === 0
                           ? '(Front-R)'
                           : index === 1
@@ -209,23 +223,23 @@ export function VibrationPanel({
                     <span
                       className={`font-mono font-semibold tabular-nums ${
                         isSaturated
-                          ? 'text-[#EF4444]'
+                          ? 'text-[#B3261E]'
                           : isElevated
-                            ? 'text-[#F59E0B]'
-                            : 'text-[#38BDF8]'
+                            ? 'text-[#B47B1B]'
+                            : 'text-[#2B2118]'
                       }`}
                     >
                       {pwm.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-sm bg-[#11161D] ring-1 ring-[#1F2937]">
+                  <div className="h-2.5 w-full overflow-hidden rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2]">
                     <div
                       className={`h-full transition-all duration-150 ${
                         isSaturated
-                          ? 'bg-[#EF4444]'
+                          ? 'bg-[#B3261E]'
                           : isElevated
-                            ? 'bg-[#F59E0B]'
-                            : 'bg-[#38BDF8]'
+                            ? 'bg-[#D9A441]'
+                            : 'bg-[#5E7F5A]'
                       }`}
                       style={{ width: `${Math.min(100, Math.max(0, pwm))}%` }}
                     />
@@ -236,7 +250,7 @@ export function VibrationPanel({
           </div>
 
           {saturatedMotors.length > 0 && (
-            <div className="mt-4 flex items-start gap-2 rounded border border-[#EF4444]/50 bg-[#EF4444]/10 p-2 text-xs text-[#EF4444]">
+            <div className="mt-4 flex items-start gap-2 rounded-[2px] border border-[#B3261E] bg-[#B3261E]/10 p-2 text-xs text-[#B3261E]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 Motor saturation on{' '}
@@ -249,22 +263,22 @@ export function VibrationPanel({
           )}
 
           {postVerdictReview && (
-            <div className="mt-4 space-y-1.5 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-2.5 text-[11px]">
-              <div className="font-mono font-semibold text-[#F59E0B]">
+            <div className="mt-4 space-y-1.5 rounded-[2px] border border-[#B47B1B] bg-[#D9A441]/15 p-2.5 text-[11px]">
+              <div className="font-stamp font-semibold text-[#2B2118]">
                 POST-VERDICT MARKERS
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => onJumpToTime(faultOnsetSec)}
-                  className="rounded border border-[#F59E0B]/50 bg-[#0B0F14] px-2 py-0.5 font-mono tabular-nums text-[#F59E0B] hover:bg-[#F59E0B]/20"
+                  className="rounded-[2px] border border-[#B47B1B] bg-[#F2E9D5] px-2 py-0.5 font-mono tabular-nums text-[#2B2118] hover:bg-[#D9A441]/30"
                 >
                   Onset {faultOnsetSec.toFixed(1)}s
                 </button>
                 <button
                   type="button"
                   onClick={() => onJumpToTime(impactSec)}
-                  className="rounded border border-[#EF4444]/50 bg-[#0B0F14] px-2 py-0.5 font-mono tabular-nums text-[#EF4444] hover:bg-[#EF4444]/20"
+                  className="rounded-[2px] border border-[#B3261E] bg-[#F2E9D5] px-2 py-0.5 font-mono tabular-nums text-[#B3261E] hover:bg-[#B3261E]/15"
                 >
                   Impact {impactSec.toFixed(1)}s
                 </button>
@@ -278,6 +292,7 @@ export function VibrationPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
+        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

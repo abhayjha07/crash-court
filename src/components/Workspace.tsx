@@ -1,23 +1,39 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
   BatteryCharging,
-  CheckCircle2,
+  Box,
+  Briefcase,
+  Check,
   Compass,
   Cpu,
+  Crosshair,
+  Eye,
   Fan,
   FileCheck2,
   FileText,
+  FolderOpen,
+  HelpCircle,
+  Layers,
+  Navigation,
   Pause,
   Play,
   Radio,
   RotateCcw,
+  Route,
+  Sun,
+  X,
 } from 'lucide-react';
 import { isProceduralCaseId } from '../domain/caseGenerator';
 import { interpolateTelemetryFrame } from '../domain/replayMath';
 import { EVIDENCE_PANELS, SUBSYSTEMS, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
-import type { CaseData, CauseId, ComponentId, EvidencePanelId } from '../domain/types';
+import type {
+  CaseData,
+  CauseId,
+  ClueDefinition,
+  ComponentId,
+  EvidencePanelId,
+} from '../domain/types';
 import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { EvidencePinboard } from './EvidencePinboard';
@@ -27,7 +43,11 @@ import { GpsImuPanel } from './panels/GpsImuPanel';
 import { MessageLogPanel } from './panels/MessageLogPanel';
 import { TimelinePanel } from './panels/TimelinePanel';
 import { VibrationPanel } from './panels/VibrationPanel';
-import { SceneContainer, type SceneViewMode } from './scene/SceneContainer';
+import {
+  SceneContainer,
+  type SceneQualityMode,
+  type SceneViewMode,
+} from './scene/SceneContainer';
 
 interface WorkspaceProps {
   caseData: CaseData;
@@ -42,18 +62,32 @@ interface WorkspaceProps {
   onOpenBrief: () => void;
 }
 
+interface FlyingTagState {
+  key: number;
+  label: string;
+  startX: number;
+  startY: number;
+  dx: number;
+  dy: number;
+}
+
+type FlyCssVars = CSSProperties & {
+  '--fly-x': string;
+  '--fly-y': string;
+};
+
 function SubsystemIcon({ id }: { id: ComponentId }) {
   switch (id) {
     case 'propellers':
-      return <Fan className="h-4 w-4" />;
+      return <Fan className="h-3.5 w-3.5" />;
     case 'gps_module':
-      return <Compass className="h-4 w-4" />;
+      return <Compass className="h-3.5 w-3.5" />;
     case 'flight_controller':
-      return <Cpu className="h-4 w-4" />;
+      return <Cpu className="h-3.5 w-3.5" />;
     case 'telemetry_radio':
-      return <Radio className="h-4 w-4" />;
+      return <Radio className="h-3.5 w-3.5" />;
     case 'battery':
-      return <BatteryCharging className="h-4 w-4" />;
+      return <BatteryCharging className="h-3.5 w-3.5" />;
   }
 }
 
@@ -91,28 +125,58 @@ export function Workspace({
   const [sceneMode, setSceneMode] = useState<SceneViewMode>(() =>
     postVerdictReview ? 'replay' : 'wreckage',
   );
-  const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId>('flight_controller');
+  const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId | null>(null);
+  const [hoveredSubsystem, setHoveredSubsystem] = useState<ComponentId | null>(null);
   const [inspectedSubsystems, setInspectedSubsystems] = useState<ReadonlySet<ComponentId>>(
-    () => new Set<ComponentId>(['flight_controller']),
+    () => new Set<ComponentId>(),
   );
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isBagOpen, setIsBagOpen] = useState(false);
+  const [showTrackerHelp, setShowTrackerHelp] = useState(false);
+
+  const [xrayMode, setXrayMode] = useState(false);
+  const [qualityMode, setQualityMode] = useState<SceneQualityMode>('high');
+  const [showGpsTrack, setShowGpsTrack] = useState(true);
+  const [followDrone, setFollowDrone] = useState(false);
+  const [force2DOnly, setForce2DOnly] = useState(false);
+  const [show2DActive, setShow2DActive] = useState(false);
+
   const [focusSeq, setFocusSeq] = useState(0);
+  const [resetCameraSeq, setResetCameraSeq] = useState(0);
   const [isVerdictModalOpen, setIsVerdictModalOpen] = useState(false);
+
+  const [flyingTag, setFlyingTag] = useState<FlyingTagState | null>(null);
+  const [bagPulse, setBagPulse] = useState(false);
+  const bagButtonRef = useRef<HTMLButtonElement | null>(null);
+  const flySeqRef = useRef(0);
 
   const scrubberId = useId();
 
-  // Reset UI view state cleanly if switching cases or entering review focus
+  // Reset UI view state cleanly if switching cases or entering post-verdict review
   useEffect(() => {
     setActivePanel('flight_path');
     setSceneMode(postVerdictReview ? 'replay' : 'wreckage');
-    setSelectedSubsystem('flight_controller');
-    setInspectedSubsystems(new Set<ComponentId>(['flight_controller']));
+    setSelectedSubsystem(null);
+    setHoveredSubsystem(null);
+    setInspectedSubsystems(new Set<ComponentId>());
+    setIsDrawerOpen(false);
+    setIsBagOpen(false);
     setIsPlaying(false);
     setCurrentTimeSec(Math.min(maxDurationSec, Math.max(0, initialTimeSec)));
     setFocusSeq(0);
+    setResetCameraSeq(0);
     setIsVerdictModalOpen(false);
-  }, [caseData.id, initialTimeSec, maxDurationSec, postVerdictReview, setCurrentTimeSec, setIsPlaying]);
+    setFlyingTag(null);
+  }, [
+    caseData.id,
+    initialTimeSec,
+    maxDurationSec,
+    postVerdictReview,
+    setCurrentTimeSec,
+    setIsPlaying,
+  ]);
 
-  // Keyboard shortcuts 1–5 to switch evidence panels
+  // Keyboard shortcuts 1–5 switch evidence panels & open paper drawer; B toggles bag
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -131,14 +195,23 @@ export function Workspace({
       if (event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
+      if (event.key === 'Escape') {
+        if (isBagOpen) {
+          setIsBagOpen(false);
+        } else if (isDrawerOpen) {
+          setIsDrawerOpen(false);
+        }
+        return;
+      }
       const matched = EVIDENCE_PANELS.find((p) => p.shortcut === event.key);
       if (matched) {
         setActivePanel(matched.id);
+        setIsDrawerOpen(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isBagOpen, isDrawerOpen]);
 
   const activeFrame = useMemo(
     () => interpolateTelemetryFrame(caseData.frames, currentTimeSec),
@@ -155,438 +228,801 @@ export function Workspace({
     [caseData.clues, activePanel],
   );
 
-  const handleSelectSubsystem = (subsystemId: ComponentId, defaultPanel?: EvidencePanelId) => {
-    const targetPanel = defaultPanel ?? getSubsystemMeta(subsystemId).defaultPanel;
-    setSelectedSubsystem(subsystemId);
-    setActivePanel(targetPanel);
-    setFocusSeq((prev) => prev + 1);
-    setInspectedSubsystems((prev) => {
-      if (prev.has(subsystemId)) {
-        return prev;
-      }
-      const next = new Set(prev);
-      next.add(subsystemId);
-      return next;
-    });
-  };
+  const handleSelectSubsystem = useCallback(
+    (subsystemId: ComponentId, defaultPanel?: EvidencePanelId) => {
+      const targetPanel = defaultPanel ?? getSubsystemMeta(subsystemId).defaultPanel;
+      setSelectedSubsystem(subsystemId);
+      setActivePanel(targetPanel);
+      setIsDrawerOpen(true);
+      setFocusSeq((prev) => prev + 1);
+      setInspectedSubsystems((prev) => {
+        if (prev.has(subsystemId)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.add(subsystemId);
+        return next;
+      });
+    },
+    [],
+  );
 
-  const handleJumpToClue = (panel: EvidencePanelId, t?: number) => {
-    setActivePanel(panel);
-    if (t !== undefined) {
-      seek(t);
-    }
-  };
+  const handleJumpToClue = useCallback(
+    (panel: EvidencePanelId, t?: number) => {
+      setActivePanel(panel);
+      setIsDrawerOpen(true);
+      setIsBagOpen(false);
+      if (t !== undefined) {
+        seek(t);
+      }
+    },
+    [seek],
+  );
+
+  const handlePinTrigger = useCallback(
+    (clue: ClueDefinition, originRect?: DOMRect) => {
+      if (pinnedClueIds.has(clue.id)) {
+        return;
+      }
+      const bagRect = bagButtonRef.current?.getBoundingClientRect();
+      if (!originRect || !bagRect) {
+        setBagPulse(true);
+        window.setTimeout(() => setBagPulse(false), 380);
+        return;
+      }
+      const startX = originRect.left + originRect.width * 0.5;
+      const startY = originRect.top + originRect.height * 0.5;
+      const targetX = bagRect.left + bagRect.width * 0.5;
+      const targetY = bagRect.top + bagRect.height * 0.5;
+      flySeqRef.current += 1;
+      const seq = flySeqRef.current;
+
+      setFlyingTag({
+        key: seq,
+        label: clue.label,
+        startX,
+        startY,
+        dx: targetX - startX,
+        dy: targetY - startY,
+      });
+
+      window.setTimeout(() => {
+        setFlyingTag((curr) => (curr && curr.key === seq ? null : curr));
+        setBagPulse(true);
+        window.setTimeout(() => setBagPulse(false), 360);
+      }, 460);
+    },
+    [pinnedClueIds],
+  );
 
   const activePanelMeta = getPanelMeta(activePanel);
   const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
   const isAtEnd = currentTimeSec >= maxDurationSec - 0.02;
 
+  // Slide-up Film-Strip Scrubber shown ONLY in Replay mode or when paper drawer is open
+  const showFilmStrip = sceneMode === 'replay' || isDrawerOpen;
+
+  // 4-step workflow progression
+  const currentWorkflowStep =
+    pinnedClues.length > 0
+      ? 4
+      : isDrawerOpen
+        ? 3
+        : inspectedSubsystems.size > 0
+          ? 2
+          : 1;
+
+  const focusedSubsystemMeta = selectedSubsystem
+    ? getSubsystemMeta(selectedSubsystem)
+    : hoveredSubsystem
+      ? getSubsystemMeta(hoveredSubsystem)
+      : null;
+
   return (
-    <div className="mx-auto max-w-[1600px] space-y-4 px-4 py-4 sm:px-6">
-      {/* Post-Verdict Review Mode Banner (Strictly hidden before verdict submission) */}
-      {postVerdictReview && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#F59E0B]/50 bg-[#F59E0B]/10 px-4 py-2.5"
-        >
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded border border-[#F59E0B]/50 bg-[#0B0F14] px-2 py-0.5 font-mono font-semibold text-[#F59E0B]">
-              POST-VERDICT REVIEW MODE
-            </span>
-            <span className="text-[#E5E7EB]">
-              Fault onset (
-              <span className="font-mono tabular-nums text-[#F59E0B]">
-                {caseData.faultOnsetSec.toFixed(1)}s
-              </span>
-              ) and impact (
-              <span className="font-mono tabular-nums text-[#EF4444]">
-                {caseData.impactSec.toFixed(1)}s
-              </span>
-              ) markers are unlocked on charts and 3D replay.
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="relative h-screen w-screen overflow-hidden bg-[#1A1612] text-[#E8DCC2] select-none">
+      {/* Full-Screen Golden-Hour 3D / Blueprint Crash Scene */}
+      <div className="absolute inset-0 z-0">
+        <SceneContainer
+          caseData={caseData}
+          sceneMode={sceneMode}
+          onSceneModeChange={setSceneMode}
+          headless={true}
+          currentTimeSec={currentTimeSec}
+          showVerdictMarkers={postVerdictReview}
+          selectedSubsystem={selectedSubsystem}
+          inspectedSubsystems={inspectedSubsystems}
+          focusSeq={focusSeq}
+          focusFromExternal={true}
+          resetCameraSeq={resetCameraSeq}
+          xrayMode={xrayMode}
+          onXrayModeChange={setXrayMode}
+          qualityMode={qualityMode}
+          onQualityModeChange={setQualityMode}
+          showGpsTrack={showGpsTrack}
+          onShowGpsTrackChange={setShowGpsTrack}
+          followDrone={followDrone}
+          onFollowDroneChange={setFollowDrone}
+          force2DOnly={force2DOnly}
+          onForce2DOnlyChange={setForce2DOnly}
+          onHoverSubsystemChange={setHoveredSubsystem}
+          onWebGLStatusChange={({ show2D }) => setShow2DActive(show2D)}
+          onSelectSubsystem={(id) => handleSelectSubsystem(id)}
+          onJumpToTime={seek}
+        />
+      </div>
+
+      {/* Floating Top Bar HUD */}
+      <header className="pointer-events-none fixed inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2.5">
+        {/* Top-Left Case Tag */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-[2px] border border-[#C9B99B] bg-[#E8DCC2]/95 px-2.5 py-1.5 text-[#2B2118] shadow-lg backdrop-blur-xs">
+          <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => seek(caseData.faultOnsetSec)}
-              className="rounded border border-[#F59E0B]/50 bg-[#0B0F14] px-2.5 py-1 font-mono text-xs text-[#F59E0B] hover:bg-[#F59E0B]/20"
+              onClick={onBackToDesk}
+              title="Return to Case Desk"
+              className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-2 py-1 text-[11px] font-medium text-[#2B2118] hover:border-[#D9A441]"
             >
-              Jump to Onset ({caseData.faultOnsetSec.toFixed(1)}s)
+              <ArrowLeft className="h-3 w-3" />
+              Desk
             </button>
-            {onViewReport && (
-              <button
-                type="button"
-                onClick={onViewReport}
-                className="inline-flex items-center gap-1.5 rounded border border-[#38BDF8]/60 bg-[#38BDF8]/20 px-3 py-1 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/30"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                View Report
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onOpenBrief}
+              title="Open Case Briefing & Witness Statement"
+              className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-2 py-1 text-[11px] font-medium text-[#2B2118] hover:border-[#D9A441]"
+            >
+              Brief
+            </button>
           </div>
-        </div>
-      )}
 
-      {/* Workspace Top Bar */}
-      <section
-        aria-label="Investigation controls"
-        className="flex flex-col gap-3 rounded-lg border border-[#1F2937] bg-[#11161D] p-3.5 xl:flex-row xl:items-center xl:justify-between"
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onBackToDesk}
-            className="inline-flex items-center gap-1.5 rounded border border-[#1F2937] bg-[#0B0F14] px-2.5 py-1.5 text-xs font-medium text-[#94A3B8] hover:border-[#38BDF8]/50 hover:text-[#E5E7EB]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Case Desk
-          </button>
-          <button
-            type="button"
-            onClick={onOpenBrief}
-            className="rounded border border-[#1F2937] bg-[#0B0F14] px-2.5 py-1.5 text-xs font-medium text-[#94A3B8] hover:border-[#38BDF8]/50 hover:text-[#E5E7EB]"
-          >
-            Brief
-          </button>
-          <div className="flex flex-wrap items-center gap-2 pl-1">
-            <span className="rounded border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#38BDF8]">
+          <span className="h-4 w-px bg-[#C9B99B]" aria-hidden="true" />
+
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#2B2118]/30 bg-[#D9A441] px-2 py-0.5 font-stamp text-xs font-bold text-[#2B2118]">
+              <span
+                aria-hidden="true"
+                className="inline-block h-1.5 w-1.5 rounded-full border border-[#2B2118] bg-[#2B2118]"
+              />
               {caseData.code}
             </span>
-            <h1 className="text-sm font-semibold text-[#E5E7EB] sm:text-base">
+            <h1 className="max-w-[180px] truncate font-sans text-xs font-semibold text-[#2B2118] sm:max-w-[260px] sm:text-[13px]">
               {caseData.title}
             </h1>
             {isProceduralCaseId(caseData.id) && (
-              <>
+              <div className="hidden items-center gap-1.5 sm:flex">
                 <SeedBadge seed={caseData.seed} difficulty={caseData.difficulty} />
                 <CopyCaseLinkButton
                   seed={caseData.seed}
                   difficulty={caseData.difficulty}
-                  label="Copy Case Link"
+                  label="Link"
                   compact
                 />
-              </>
+              </div>
             )}
           </div>
         </div>
 
-        {/* Synced 60fps Flight Time Scrubber */}
-        <div className="flex flex-1 flex-col gap-1.5 rounded-md border border-[#1F2937] bg-[#0B0F14] px-3 py-2 xl:max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={togglePlay}
-                aria-label={isPlaying ? 'Pause flight playback' : isAtEnd ? 'Replay flight' : 'Play flight playback'}
-                title="Play / Pause (Shortcut: Space)"
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#38BDF8]/40 bg-[#38BDF8]/15 px-2 text-xs font-medium text-[#38BDF8] hover:bg-[#38BDF8]/25"
-              >
-                {isPlaying ? (
-                  <Pause className="h-3.5 w-3.5" />
-                ) : (
-                  <Play className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden sm:inline">
-                  {isPlaying ? 'Pause' : isAtEnd ? 'Replay' : 'Play'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={reset}
-                aria-label="Reset scrubber to 0.0s"
-                className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <div className="flex min-w-[140px] flex-1 items-center gap-2.5">
-              <label htmlFor={scrubberId} className="sr-only">
-                Flight time scrubber in seconds
-              </label>
-              <input
-                id={scrubberId}
-                type="range"
-                min={0}
-                max={maxDurationSec}
-                step={0.05}
-                value={currentTimeSec}
-                onChange={(e) => seek(Number(e.target.value))}
-                className="w-full"
-              />
-            </div>
-
-            <div className="flex items-center gap-1">
-              {PLAYBACK_SPEEDS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSpeed(s)}
-                  aria-pressed={speed === s}
-                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                    speed === s
-                      ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]'
-                      : 'border-[#1F2937] bg-[#11161D] text-[#94A3B8] hover:text-[#E5E7EB]'
-                  }`}
-                >
-                  {s}x
-                </button>
-              ))}
-            </div>
-
-            <div className="font-mono text-xs tabular-nums text-[#E5E7EB]">
-              <span className="text-[#38BDF8]">{currentTimeSec.toFixed(1)}s</span>
-              <span className="text-[#94A3B8]"> / {maxDurationSec.toFixed(1)}s</span>
-            </div>
+        {/* Top-Center 4-Step Guided Tracker */}
+        <div className="pointer-events-auto hidden flex-col items-center gap-1 xl:flex">
+          <div className="flex items-center gap-1.5 rounded-[2px] border border-[#C9B99B]/45 bg-[#1A1612]/90 px-3 py-1.5 text-[11px] text-[#E8DCC2] shadow-lg backdrop-blur-xs">
+            {[
+              { step: 1, label: '1. Inspect Parts' },
+              { step: 2, label: '2. Check Evidence' },
+              { step: 3, label: '3. Pin Clues' },
+              { step: 4, label: '4. Verdict' },
+            ].map((item, idx) => {
+              const isDone = item.step < currentWorkflowStep;
+              const isActive = item.step === currentWorkflowStep;
+              return (
+                <div key={item.step} className="flex items-center gap-1.5">
+                  {idx > 0 && <span className="text-[#6B5B4A]">→</span>}
+                  <span
+                    className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] tracking-wide ${
+                      isActive
+                        ? 'border border-[#D9A441] bg-[#D9A441]/20 font-semibold text-[#D9A441]'
+                        : isDone
+                          ? 'text-[#89A885]'
+                          : 'text-[#C9B99B]/70'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setShowTrackerHelp((prev) => !prev)}
+              aria-label="Toggle workflow instructions"
+              aria-expanded={showTrackerHelp}
+              className="ml-1 rounded-[2px] border border-[#C9B99B]/35 p-0.5 text-[#C9B99B] hover:border-[#D9A441] hover:text-[#D9A441]"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+            </button>
           </div>
 
-          {postVerdictReview && (
-            <div className="relative h-1.5 w-full rounded bg-[#11161D]">
-              <div
-                className="absolute top-0 h-1.5 w-1 -translate-x-1/2 rounded-full bg-[#F59E0B]"
-                style={{ left: `${onsetPct}%` }}
-                title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
-              />
-              <div
-                className="absolute top-0 right-0 h-1.5 w-1 rounded-full bg-[#EF4444]"
-                title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
-              />
+          {showTrackerHelp ? (
+            <div className="rounded-[2px] border border-[#D9A441]/45 bg-[#1A1612]/95 px-3 py-1 font-sans text-[11px] text-[#E8DCC2] shadow-md">
+              Click any pulsing orange subsystem on the drone to open its chart sheet, pin key
+              anomalies to your Evidence Bag, then file your Verdict.
             </div>
+          ) : (
+            caseData.code === 'CC-01' &&
+            inspectedSubsystems.size === 0 && (
+              <div className="rounded-[2px] border border-[#E4572E]/60 bg-[#1A1612]/95 px-2.5 py-0.5 font-sans text-[11px] text-[#FFB89E] shadow-md">
+                Click any glowing orange part on the drone to begin.
+              </div>
+            )
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsVerdictModalOpen(true)}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-[#38BDF8]/60 bg-[#38BDF8]/20 px-3.5 py-2 text-xs font-semibold text-[#38BDF8] transition-colors hover:bg-[#38BDF8]/30"
-        >
-          <FileCheck2 className="h-4 w-4" />
-          <span className="font-mono tabular-nums">
-            File Verdict ({pinnedClues.length} {pinnedClues.length === 1 ? 'clue' : 'clues'} pinned)
-          </span>
-        </button>
-      </section>
+        {/* Top-Right Verdict Stamp & Post-Verdict Return */}
+        <div className="pointer-events-auto flex items-center gap-2">
+          {postVerdictReview && (
+            <div className="hidden items-center gap-1.5 rounded-[2px] border border-[#D9A441]/60 bg-[#1A1612]/92 px-2.5 py-1 text-[11px] shadow-lg sm:flex">
+              <span className="font-stamp text-[#D9A441]">POST-VERDICT</span>
+              <button
+                type="button"
+                onClick={() => seek(caseData.faultOnsetSec)}
+                className="rounded-[2px] border border-[#D9A441]/40 bg-[#2A2118] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#E8DCC2] hover:border-[#D9A441]"
+              >
+                Onset {caseData.faultOnsetSec.toFixed(1)}s
+              </button>
+              {onViewReport && (
+                <button
+                  type="button"
+                  onClick={onViewReport}
+                  className="inline-flex items-center gap-1 rounded-[2px] border border-[#4C6E8A] bg-[#4C6E8A]/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#E8DCC2] hover:bg-[#4C6E8A]/35"
+                >
+                  <FileText className="h-3 w-3" />
+                  Report
+                </button>
+              )}
+            </div>
+          )}
 
-      {/* 3-Column Forensic Workbench */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left Column: Drone Subsystems */}
-        <aside aria-label="Drone Subsystems" className="space-y-4 lg:col-span-3">
-          <div className="rounded-lg border border-[#1F2937] bg-[#11161D]">
-            <div className="flex items-center justify-between border-b border-[#1F2937] px-3.5 py-3">
-              <div className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-[#38BDF8]" />
-                <h2 className="text-xs font-semibold tracking-wider text-[#E5E7EB] uppercase">
-                  Drone Subsystems
-                </h2>
-              </div>
-              <span className="font-mono text-[11px] tabular-nums text-[#94A3B8]">
-                {inspectedSubsystems.size}/{SUBSYSTEMS.length}
+          <button
+            type="button"
+            onClick={() => setIsVerdictModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-[2px] border-2 border-[#B3261E] bg-[#E8DCC2] px-3 py-1.5 font-stamp text-xs font-bold tracking-wider text-[#B3261E] shadow-lg transition-colors hover:bg-[#F2E9D5]"
+          >
+            <FileCheck2 className="h-4 w-4" />
+            <span>FILE VERDICT</span>
+            <span className="rounded-[2px] bg-[#B3261E] px-1.5 py-0.2 font-mono text-[10px] tabular-nums text-[#F2E9D5]">
+              {pinnedClues.length}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Subtle Hover / Active Status Pill Below Header when Drawer is Closed */}
+      {!isDrawerOpen && (focusedSubsystemMeta || sceneMode === 'replay') && (
+        <div className="pointer-events-none fixed top-16 left-3 z-10 hidden sm:block">
+          <div className="rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/88 px-2.5 py-1 font-mono text-[11px] text-[#E8DCC2] backdrop-blur-xs">
+            {sceneMode === 'replay' ? (
+              <span className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 text-[#D9A441]">
+                  <span className="h-2 w-2 rounded-full bg-[#D9A441]" />
+                  True IMU
+                </span>
+                {showGpsTrack && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 ${
+                      postVerdictReview ? 'text-[#E4572E]' : 'text-[#89A8C4]'
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        postVerdictReview ? 'bg-[#E4572E]' : 'bg-[#4C6E8A]'
+                      }`}
+                    />
+                    GPS Track
+                  </span>
+                )}
               </span>
+            ) : focusedSubsystemMeta ? (
+              <span>
+                Target: <span className="text-[#D9A441]">{focusedSubsystemMeta.name}</span> →{' '}
+                {getPanelMeta(focusedSubsystemMeta.defaultPanel).shortLabel}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* Right Sliding Aged-Paper Evidence Drawer (Starts Closed) */}
+      <aside
+        aria-label="Field Dossier Evidence Drawer"
+        aria-hidden={!isDrawerOpen}
+        className={`fixed top-16 right-3 bottom-14 z-30 flex w-[min(600px,calc(100vw-24px))] flex-col overflow-hidden rounded-[2px] transition-transform duration-300 ease-out paper-surface ${
+          isDrawerOpen
+            ? 'pointer-events-auto translate-x-0'
+            : 'pointer-events-none translate-x-[108%]'
+        }`}
+      >
+        {/* Top Tab Strip inside Aged Paper Drawer */}
+        <div className="flex items-center justify-between gap-2 border-b border-[#C9B99B] bg-[#DFD1B4] px-3 pt-2">
+          <div
+            role="tablist"
+            aria-label="Forensic Evidence Panels"
+            className="paper-scroll flex flex-1 items-center gap-1 overflow-x-auto pb-0"
+          >
+            {EVIDENCE_PANELS.map((panel) => {
+              const selected = activePanel === panel.id;
+              return (
+                <button
+                  key={panel.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${panel.id}`}
+                  aria-selected={selected}
+                  onClick={() => setActivePanel(panel.id)}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-t-[2px] border border-b-0 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    selected
+                      ? 'border-[#C9B99B] bg-[#E8DCC2] text-[#2B2118]'
+                      : 'border-transparent bg-transparent text-[#6B5B4A] hover:text-[#2B2118]'
+                  }`}
+                >
+                  <kbd className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] px-1 font-mono text-[10px] text-[#6B5B4A]">
+                    {panel.shortcut}
+                  </kbd>
+                  <span>{panel.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsDrawerOpen(false)}
+            aria-label="Close Evidence Drawer"
+            className="mb-1.5 shrink-0 rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-1 text-[#6B5B4A] hover:border-[#B3261E] hover:text-[#B3261E]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Drawer Panel Subheader */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8CBB0] bg-[#E8DCC2] px-4 py-2.5">
+          <div>
+            <h2 className="font-stamp text-sm tracking-wide text-[#2B2118]">
+              {activePanelMeta.label}
+            </h2>
+            <p className="text-[11px] text-[#6B5B4A]">{activePanelMeta.description}</p>
+          </div>
+          {selectedSubsystem && (
+            <span className="rounded-[2px] border border-[#C9B99B] bg-[#EFE5CE] px-2 py-0.5 font-mono text-[10px] font-medium text-[#2B2118]">
+              Part: {getSubsystemMeta(selectedSubsystem).shortName}
+            </span>
+          )}
+        </div>
+
+        {/* Scrollable Evidence Panel Content */}
+        <div
+          role="tabpanel"
+          aria-labelledby={`tab-${activePanel}`}
+          className="paper-scroll flex-1 overflow-y-auto bg-[#E8DCC2] p-4 select-text"
+        >
+          {activePanel === 'flight_path' && (
+            <FlightPathPanel
+              frames={caseData.frames}
+              activeFrame={activeFrame}
+              currentTimeSec={currentTimeSec}
+              flightDurationSec={caseData.flightDurationSec}
+              faultOnsetSec={caseData.faultOnsetSec}
+              impactSec={caseData.impactSec}
+              postVerdictReview={postVerdictReview}
+              clues={cluesForActivePanel}
+              pinnedClueIds={pinnedClueIds}
+              onTogglePin={onTogglePin}
+              onPinTrigger={handlePinTrigger}
+              onJumpToTime={seek}
+            />
+          )}
+
+          {activePanel === 'gps_imu' && (
+            <GpsImuPanel
+              frames={caseData.frames}
+              activeFrame={activeFrame}
+              currentTimeSec={currentTimeSec}
+              faultOnsetSec={caseData.faultOnsetSec}
+              impactSec={caseData.impactSec}
+              postVerdictReview={postVerdictReview}
+              clues={cluesForActivePanel}
+              pinnedClueIds={pinnedClueIds}
+              onTogglePin={onTogglePin}
+              onPinTrigger={handlePinTrigger}
+              onJumpToTime={seek}
+            />
+          )}
+
+          {activePanel === 'message_log' && (
+            <MessageLogPanel
+              messages={caseData.messages}
+              currentTimeSec={currentTimeSec}
+              clues={cluesForActivePanel}
+              pinnedClueIds={pinnedClueIds}
+              onTogglePin={onTogglePin}
+              onPinTrigger={handlePinTrigger}
+              onJumpToTime={seek}
+            />
+          )}
+
+          {activePanel === 'vibration' && (
+            <VibrationPanel
+              spectrum={caseData.vibrationSpectrum}
+              activeFrame={activeFrame}
+              currentTimeSec={currentTimeSec}
+              faultOnsetSec={caseData.faultOnsetSec}
+              impactSec={caseData.impactSec}
+              postVerdictReview={postVerdictReview}
+              clues={cluesForActivePanel}
+              pinnedClueIds={pinnedClueIds}
+              onTogglePin={onTogglePin}
+              onPinTrigger={handlePinTrigger}
+              onJumpToTime={seek}
+            />
+          )}
+
+          {activePanel === 'timeline' && (
+            <TimelinePanel
+              events={caseData.events}
+              currentTimeSec={currentTimeSec}
+              faultOnsetSec={caseData.faultOnsetSec}
+              impactSec={caseData.impactSec}
+              postVerdictReview={postVerdictReview}
+              clues={cluesForActivePanel}
+              pinnedClueIds={pinnedClueIds}
+              onTogglePin={onTogglePin}
+              onPinTrigger={handlePinTrigger}
+              onJumpToTime={seek}
+            />
+          )}
+        </div>
+      </aside>
+
+      {/* Evidence Bag Overlay Drawer (Cork/Leather) */}
+      {isBagOpen && (
+        <div className="fixed bottom-16 left-3 z-40 h-[min(480px,calc(100vh-140px))] w-[min(390px,calc(100vw-24px))]">
+          <EvidencePinboard
+            pinnedClues={pinnedClues}
+            onUnpin={onTogglePin}
+            onClearAll={onClearPins}
+            onJumpToClue={handleJumpToClue}
+            onFileVerdict={() => {
+              setIsBagOpen(false);
+              setIsVerdictModalOpen(true);
+            }}
+            onClose={() => setIsBagOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Bottom Film-Strip Scrubber + Bottom Control Docks + Permanent Synthetic Stamp */}
+      <div className="pointer-events-none fixed inset-x-3 bottom-1.5 z-20 flex flex-col gap-1.5">
+        {/* Film-Strip Timeline Scrubber: strictly visible ONLY in Replay mode or open Drawer */}
+        {showFilmStrip && (
+          <div
+            className={`pointer-events-auto film-strip-bar w-full rounded-[2px] px-3 py-1.5 shadow-xl transition-all ${
+              isDrawerOpen
+                ? 'lg:mr-[616px] lg:max-w-[calc(100vw-636px)]'
+                : 'mx-auto max-w-2xl'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  aria-label={
+                    isPlaying
+                      ? 'Pause flight playback'
+                      : isAtEnd
+                        ? 'Replay flight'
+                        : 'Play flight playback'
+                  }
+                  title="Play / Pause (Shortcut: Space)"
+                  className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-[#D9A441] bg-[#D9A441]/20 px-2 font-mono text-[11px] font-semibold text-[#D9A441] hover:bg-[#D9A441]/30"
+                >
+                  {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                  <span>{isPlaying ? 'PAUSE' : isAtEnd ? 'REPLAY' : 'PLAY'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={reset}
+                  aria-label="Reset scrubber to 0.0s"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612] text-[#C9B99B] hover:border-[#D9A441] hover:text-[#E8DCC2]"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </button>
+              </div>
+
+              <div className="flex min-w-[140px] flex-1 items-center gap-2">
+                <label htmlFor={scrubberId} className="sr-only">
+                  Flight time scrubber in seconds
+                </label>
+                <input
+                  id={scrubberId}
+                  type="range"
+                  min={0}
+                  max={maxDurationSec}
+                  step={0.05}
+                  value={currentTimeSec}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  className="w-full"
+                />
+              </div>
+
+              <div className="flex items-center gap-1">
+                {PLAYBACK_SPEEDS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSpeed(s)}
+                    aria-pressed={speed === s}
+                    className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                      speed === s
+                        ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
+                        : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
+                    }`}
+                  >
+                    {s}x
+                  </button>
+                ))}
+              </div>
+
+              <div className="font-mono text-xs tabular-nums text-[#E8DCC2]">
+                <span className="font-semibold text-[#D9A441]">
+                  {currentTimeSec.toFixed(1)}s
+                </span>
+                <span className="text-[#C9B99B]/75"> / {maxDurationSec.toFixed(1)}s</span>
+              </div>
             </div>
 
-            <div className="space-y-2 p-3">
+            {postVerdictReview && (
+              <div className="relative mt-1 h-1 w-full bg-[#2A2118]">
+                <div
+                  className="absolute top-0 h-1 w-1.5 -translate-x-1/2 bg-[#D9A441]"
+                  style={{ left: `${onsetPct}%` }}
+                  title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
+                />
+                <div
+                  className="absolute top-0 right-0 h-1 w-1.5 bg-[#B3261E]"
+                  title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Bottom-Left Evidence & Subsystems Dock + Bottom-Right Compact Scene Controls */}
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          {/* Bottom-Left Dock */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <button
+              ref={bagButtonRef}
+              type="button"
+              onClick={() => setIsBagOpen((prev) => !prev)}
+              aria-expanded={isBagOpen}
+              className={`inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1.5 text-xs font-semibold shadow-lg transition-all ${
+                isBagOpen
+                  ? 'border-[#D9A441] bg-[#3A2E22] text-[#E8DCC2]'
+                  : 'border-[#D9A441]/70 bg-[#2A2118]/95 text-[#E8DCC2] hover:border-[#D9A441]'
+              } ${bagPulse ? 'scale-105 ring-2 ring-[#D9A441]' : ''}`}
+            >
+              <Briefcase className="h-3.5 w-3.5 text-[#D9A441]" />
+              <span className="font-stamp text-[11px] tracking-wider">EVIDENCE BAG</span>
+              <span className="rounded-[2px] bg-[#D9A441] px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums text-[#2B2118]">
+                {pinnedClues.length}
+              </span>
+            </button>
+
+            <div
+              role="group"
+              aria-label="Drone Subsystem Quick-Dock"
+              className="hidden flex-wrap items-center gap-1 rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/90 p-1 shadow-lg backdrop-blur-xs md:flex"
+            >
               {SUBSYSTEMS.map((sub) => {
                 const isSelected = selectedSubsystem === sub.id;
                 const isInspected = inspectedSubsystems.has(sub.id);
-                const mappedPanel = getPanelMeta(sub.defaultPanel);
-                const pinnedCount = pinnedClues.filter((c) => c.subsystem === sub.id).length;
-
                 return (
                   <button
                     key={sub.id}
                     type="button"
                     onClick={() => handleSelectSubsystem(sub.id, sub.defaultPanel)}
                     aria-pressed={isSelected}
-                    className={`w-full rounded-md border p-2.5 text-left transition-colors ${
+                    title={`${sub.name} → ${getPanelMeta(sub.defaultPanel).shortLabel}`}
+                    className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11px] font-medium transition-colors ${
                       isSelected
-                        ? 'border-[#38BDF8] bg-[#38BDF8]/10'
-                        : 'border-[#1F2937] bg-[#0B0F14] hover:border-[#38BDF8]/40'
+                        ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
+                        : isInspected
+                          ? 'border-[#5E7F5A]/70 bg-[#5E7F5A]/15 text-[#E8DCC2] hover:border-[#D9A441]'
+                          : 'border-[#C9B99B]/25 bg-[#231D17] text-[#E8DCC2]/90 hover:border-[#E4572E]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className={isSelected ? 'text-[#38BDF8]' : 'text-[#94A3B8]'}>
-                          <SubsystemIcon id={sub.id} />
-                        </span>
-                        <span className="text-xs font-semibold text-[#E5E7EB]">{sub.name}</span>
-                      </div>
-                      {isInspected && (
-                        <CheckCircle2
-                          className="h-3.5 w-3.5 shrink-0 text-emerald-400"
-                          aria-label="Inspected"
-                        />
-                      )}
-                    </div>
-
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#94A3B8]">
-                      {sub.roleSummary}
-                    </p>
-
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="rounded border border-[#1F2937] bg-[#11161D] px-1.5 py-0.5 text-[10px] text-[#38BDF8]">
-                        Panel: {mappedPanel.shortLabel}
-                      </span>
-                      {pinnedCount > 0 && (
-                        <span className="font-mono text-[10px] tabular-nums text-[#38BDF8]">
-                          {pinnedCount} pinned
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </aside>
-
-        {/* Center Column: Live 3D Crash & Flight Replay Viewport + 5 Interactive Evidence Panels */}
-        <main className="space-y-4 lg:col-span-6">
-          <SceneContainer
-            caseData={caseData}
-            sceneMode={sceneMode}
-            onSceneModeChange={setSceneMode}
-            currentTimeSec={currentTimeSec}
-            showVerdictMarkers={postVerdictReview}
-            selectedSubsystem={selectedSubsystem}
-            inspectedSubsystems={inspectedSubsystems}
-            focusSeq={focusSeq}
-            focusFromExternal={true}
-            onSelectSubsystem={(id) => handleSelectSubsystem(id)}
-            onJumpToTime={seek}
-          />
-
-          <div className="rounded-lg border border-[#1F2937] bg-[#11161D]">
-            {/* Accessible Tablist */}
-            <div
-              role="tablist"
-              aria-label="Forensic Evidence Panels"
-              className="forensic-scroll flex overflow-x-auto border-b border-[#1F2937] px-2 pt-1"
-            >
-              {EVIDENCE_PANELS.map((panel) => {
-                const selected = activePanel === panel.id;
-                return (
-                  <button
-                    key={panel.id}
-                    type="button"
-                    role="tab"
-                    id={`tab-${panel.id}`}
-                    aria-selected={selected}
-                    onClick={() => setActivePanel(panel.id)}
-                    className={`relative flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                      selected
-                        ? 'text-[#38BDF8] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[#38BDF8]'
-                        : 'text-[#94A3B8] hover:text-[#E5E7EB]'
-                    }`}
-                  >
-                    <kbd className="rounded border border-[#1F2937] bg-[#0B0F14] px-1 py-0.2 font-mono text-[10px] text-[#94A3B8]">
-                      {panel.shortcut}
-                    </kbd>
-                    <span>{panel.shortLabel}</span>
+                    {isInspected ? (
+                      <Check className="h-3 w-3 text-[#7BA576]" aria-hidden="true" />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 animate-pulse rounded-full bg-[#E4572E]"
+                      />
+                    )}
+                    <SubsystemIcon id={sub.id} />
+                    <span className="hidden lg:inline">{sub.shortName}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div
-              role="tabpanel"
-              aria-labelledby={`tab-${activePanel}`}
-              className="p-4"
+            <button
+              type="button"
+              onClick={() => setIsDrawerOpen((prev) => !prev)}
+              aria-expanded={isDrawerOpen}
+              className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1.5 text-[11px] font-medium shadow-lg backdrop-blur-xs transition-colors ${
+                isDrawerOpen
+                  ? 'border-[#2B2118] bg-[#E8DCC2] text-[#2B2118]'
+                  : 'border-[#C9B99B]/45 bg-[#1A1612]/90 text-[#E8DCC2] hover:border-[#D9A441]'
+              }`}
             >
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] pb-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-[#E5E7EB]">{activePanelMeta.label}</h2>
-                  <p className="text-xs text-[#94A3B8]">{activePanelMeta.description}</p>
-                </div>
-                <span className="font-mono text-[11px] text-[#94A3B8]">
-                  Keys <kbd className="rounded border border-[#1F2937] px-1">1</kbd>–
-                  <kbd className="rounded border border-[#1F2937] px-1">5</kbd> ·{' '}
-                  <kbd className="rounded border border-[#1F2937] px-1">Space</kbd> Play
-                </span>
-              </div>
-
-              {activePanel === 'flight_path' && (
-                <FlightPathPanel
-                  frames={caseData.frames}
-                  activeFrame={activeFrame}
-                  currentTimeSec={currentTimeSec}
-                  flightDurationSec={caseData.flightDurationSec}
-                  faultOnsetSec={caseData.faultOnsetSec}
-                  impactSec={caseData.impactSec}
-                  postVerdictReview={postVerdictReview}
-                  clues={cluesForActivePanel}
-                  pinnedClueIds={pinnedClueIds}
-                  onTogglePin={onTogglePin}
-                  onJumpToTime={seek}
-                />
-              )}
-
-              {activePanel === 'gps_imu' && (
-                <GpsImuPanel
-                  frames={caseData.frames}
-                  activeFrame={activeFrame}
-                  currentTimeSec={currentTimeSec}
-                  faultOnsetSec={caseData.faultOnsetSec}
-                  impactSec={caseData.impactSec}
-                  postVerdictReview={postVerdictReview}
-                  clues={cluesForActivePanel}
-                  pinnedClueIds={pinnedClueIds}
-                  onTogglePin={onTogglePin}
-                  onJumpToTime={seek}
-                />
-              )}
-
-              {activePanel === 'message_log' && (
-                <MessageLogPanel
-                  messages={caseData.messages}
-                  currentTimeSec={currentTimeSec}
-                  clues={cluesForActivePanel}
-                  pinnedClueIds={pinnedClueIds}
-                  onTogglePin={onTogglePin}
-                  onJumpToTime={seek}
-                />
-              )}
-
-              {activePanel === 'vibration' && (
-                <VibrationPanel
-                  spectrum={caseData.vibrationSpectrum}
-                  activeFrame={activeFrame}
-                  currentTimeSec={currentTimeSec}
-                  faultOnsetSec={caseData.faultOnsetSec}
-                  impactSec={caseData.impactSec}
-                  postVerdictReview={postVerdictReview}
-                  clues={cluesForActivePanel}
-                  pinnedClueIds={pinnedClueIds}
-                  onTogglePin={onTogglePin}
-                  onJumpToTime={seek}
-                />
-              )}
-
-              {activePanel === 'timeline' && (
-                <TimelinePanel
-                  events={caseData.events}
-                  currentTimeSec={currentTimeSec}
-                  faultOnsetSec={caseData.faultOnsetSec}
-                  impactSec={caseData.impactSec}
-                  postVerdictReview={postVerdictReview}
-                  clues={cluesForActivePanel}
-                  pinnedClueIds={pinnedClueIds}
-                  onTogglePin={onTogglePin}
-                  onJumpToTime={seek}
-                />
-              )}
-            </div>
+              <FolderOpen className="h-3.5 w-3.5 text-[#D9A441]" />
+              <span>{isDrawerOpen ? 'Hide Dossier' : 'Open Telemetry'}</span>
+            </button>
           </div>
-        </main>
 
-        {/* Right Column: Evidence Pinboard */}
-        <div className="lg:col-span-3">
-          <EvidencePinboard
-            pinnedClues={pinnedClues}
-            onUnpin={onTogglePin}
-            onClearAll={onClearPins}
-            onJumpToClue={handleJumpToClue}
-          />
+          {/* Bottom-Right Compact Scene Controls */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/90 p-1 text-[11px] shadow-lg backdrop-blur-xs">
+            <div
+              role="group"
+              aria-label="3D Viewport Mode"
+              className="inline-flex rounded-[2px] border border-[#C9B99B]/30 bg-[#120F0C] p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setSceneMode('wreckage')}
+                aria-pressed={sceneMode === 'wreckage'}
+                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  sceneMode === 'wreckage'
+                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
+                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
+                }`}
+              >
+                <Box className="h-3 w-3" />
+                Crash Site
+              </button>
+              <button
+                type="button"
+                onClick={() => setSceneMode('replay')}
+                aria-pressed={sceneMode === 'replay'}
+                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  sceneMode === 'replay'
+                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
+                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
+                }`}
+              >
+                <Route className="h-3 w-3" />
+                Reconstruct Flight
+              </button>
+            </div>
+
+            {sceneMode === 'wreckage' ? (
+              <button
+                type="button"
+                disabled={show2DActive}
+                onClick={() => setXrayMode((prev) => !prev)}
+                aria-pressed={xrayMode}
+                title="Toggle X-Ray chassis cutaway (Shortcut: X)"
+                className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                  xrayMode && !show2DActive
+                    ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
+                    : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+                } disabled:cursor-not-allowed disabled:opacity-45`}
+              >
+                <Eye className="h-3 w-3" />
+                X-Ray (X)
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowGpsTrack((prev) => !prev)}
+                  aria-pressed={showGpsTrack}
+                  className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                    showGpsTrack
+                      ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
+                      : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+                  }`}
+                >
+                  <Navigation className="h-3 w-3" />
+                  GPS Track
+                </button>
+                <button
+                  type="button"
+                  disabled={show2DActive}
+                  onClick={() => setFollowDrone((prev) => !prev)}
+                  aria-pressed={followDrone}
+                  className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                    followDrone && !show2DActive
+                      ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
+                      : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+                  } disabled:cursor-not-allowed disabled:opacity-45`}
+                >
+                  <Crosshair className="h-3 w-3" />
+                  Follow
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              disabled={show2DActive}
+              onClick={() => setQualityMode((prev) => (prev === 'high' ? 'low' : 'high'))}
+              aria-pressed={qualityMode === 'high'}
+              title="Toggle 3D shadow and DPR quality"
+              className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                qualityMode === 'high' && !show2DActive
+                  ? 'border-[#D9A441]/55 bg-[#D9A441]/10 text-[#E8DCC2]'
+                  : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:text-[#E8DCC2]'
+              } disabled:cursor-not-allowed disabled:opacity-45`}
+            >
+              <Sun className="h-3 w-3" />
+              Shadows: {qualityMode === 'high' ? 'High' : 'Low'}
+            </button>
+
+            <button
+              type="button"
+              disabled={show2DActive}
+              onClick={() => setResetCameraSeq((prev) => prev + 1)}
+              title="Reset camera overview (Shortcut: R)"
+              className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B]/30 bg-[#120F0C] px-2 py-1 text-[11px] font-medium text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset (R)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setForce2DOnly((prev) => !prev)}
+              aria-pressed={force2DOnly}
+              className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+                force2DOnly
+                  ? 'border-[#D9A441] bg-[#D9A441]/25 text-[#D9A441]'
+                  : 'border-[#C9B99B]/30 bg-[#120F0C] text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2]'
+              }`}
+            >
+              <Layers className="h-3 w-3" />
+              {force2DOnly ? '3D View' : '2D Only'}
+            </button>
+          </div>
+        </div>
+
+        {/* Permanent Bottom-Center Synthetic Telemetry Chrome Stamp */}
+        <div className="flex justify-center">
+          <span className="rounded-[2px] border border-[#C9B99B]/20 bg-[#1A1612]/80 px-2.5 py-0.5 font-mono text-[10px] tracking-widest text-[#C9B99B]/75 uppercase">
+            SYNTHETIC TELEMETRY · EDUCATIONAL SIMULATION
+          </span>
         </div>
       </div>
+
+      {/* Flying Brass Tag Animation Element */}
+      {flyingTag && (() => {
+        const flyStyle: FlyCssVars = {
+          left: `${flyingTag.startX}px`,
+          top: `${flyingTag.startY}px`,
+          '--fly-x': `${flyingTag.dx}px`,
+          '--fly-y': `${flyingTag.dy}px`,
+        };
+        return (
+          <div
+            key={flyingTag.key}
+            aria-hidden="true"
+            className="brass-tag animate-fly-to-bag pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 shadow-xl"
+            style={flyStyle}
+          >
+            <span>{flyingTag.label}</span>
+          </div>
+        );
+      })()}
 
       {/* Verdict Submission Modal */}
       <VerdictModal

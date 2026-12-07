@@ -19,6 +19,7 @@ import {
   Navigation,
   RotateCcw,
   Route,
+  Sun,
 } from 'lucide-react';
 import {
   buildPostVerdictMarkers,
@@ -38,6 +39,7 @@ import type { CameraFocusRequest } from './CameraRig';
 const CrashSceneCanvas = lazy(() => import('./CrashSceneCanvas'));
 
 export type SceneViewMode = 'wreckage' | 'replay';
+export type SceneQualityMode = 'high' | 'low';
 
 interface SceneErrorBoundaryProps {
   onError: () => void;
@@ -73,7 +75,7 @@ class SceneErrorBoundary extends Component<
 
 interface SubsystemSchematic2DProps {
   crashSitePose: CrashSitePose;
-  selectedSubsystem: ComponentId;
+  selectedSubsystem: ComponentId | null;
   hoveredSubsystem: ComponentId | null;
   inspectedSubsystems: ReadonlySet<ComponentId>;
   reasonLabel: string;
@@ -92,17 +94,19 @@ function SubsystemSchematic2D({
 }: SubsystemSchematic2DProps) {
   const strokeFor = (id: ComponentId) =>
     selectedSubsystem === id || hoveredSubsystem === id
-      ? '#38BDF8'
+      ? '#D9A441'
       : inspectedSubsystems.has(id)
-        ? '#0ea5e9'
-        : '#334155';
+        ? '#5E7F5A'
+        : '#E4572E';
 
   const fillFor = (id: ComponentId) =>
     selectedSubsystem === id
-      ? 'rgba(56, 189, 248, 0.2)'
+      ? 'rgba(217, 164, 65, 0.28)'
       : hoveredSubsystem === id
-        ? 'rgba(56, 189, 248, 0.12)'
-        : '#11161D';
+        ? 'rgba(228, 87, 46, 0.16)'
+        : inspectedSubsystems.has(id)
+          ? 'rgba(94, 127, 90, 0.14)'
+          : '#E8DCC2';
 
   const interactiveGroupProps = (id: ComponentId, label: string) => ({
     role: 'button' as const,
@@ -121,10 +125,10 @@ function SubsystemSchematic2D({
   });
 
   return (
-    <div className="flex h-full flex-col justify-between bg-[#0B0F14] p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#1F2937] bg-[#11161D] px-3 py-1.5 text-[11px] text-[#94A3B8]">
-        <span>{reasonLabel}</span>
-        <span className="font-mono text-[#E5E7EB]">
+    <div className="graph-paper flex h-full flex-col justify-between p-4 text-[#2B2118]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#C9B99B] bg-[#E8DCC2]/95 px-3 py-1.5 text-[11px]">
+        <span className="font-stamp text-[#6B5B4A] uppercase">{reasonLabel}</span>
+        <span className="font-mono text-[#2B2118]">
           Site: {crashSitePose.environment} · Pose {crashSitePose.rotationDeg.join('°/')}°
         </span>
       </div>
@@ -132,9 +136,9 @@ function SubsystemSchematic2D({
       <div className="flex flex-1 items-center justify-center py-2">
         <svg
           viewBox="0 0 400 210"
-          className="h-44 w-full max-w-[390px]"
+          className="h-52 w-full max-w-[440px]"
           role="img"
-          aria-label="Interactive 2D drone subsystem schematic"
+          aria-label="Interactive 2D drone subsystem blueprint schematic"
         >
           {/* X-Frame Arms & Propellers */}
           <g {...interactiveGroupProps('propellers', 'Propellers & Motors')}>
@@ -169,14 +173,14 @@ function SubsystemSchematic2D({
                   r="24"
                   fill={fillFor('propellers')}
                   stroke={strokeFor('propellers')}
-                  strokeWidth="1.5"
+                  strokeWidth="1.75"
                   strokeDasharray="4 3"
                 />
                 <circle
                   cx={m.x}
                   cy={m.y}
                   r="9"
-                  fill="#0B0F14"
+                  fill="#F2E9D5"
                   stroke={strokeFor('propellers')}
                   strokeWidth="1.5"
                 />
@@ -184,9 +188,10 @@ function SubsystemSchematic2D({
                   x={m.x}
                   y={m.y + 3}
                   textAnchor="middle"
-                  fill="#E5E7EB"
+                  fill="#2B2118"
                   fontSize="8"
-                  fontFamily="monospace"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fontWeight="600"
                 >
                   {m.label}
                 </text>
@@ -200,9 +205,9 @@ function SubsystemSchematic2D({
             y="66"
             width="68"
             height="78"
-            rx="6"
-            fill="#11161D"
-            stroke="#334155"
+            rx="2"
+            fill="#E8DCC2"
+            stroke="#6B5B4A"
             strokeWidth="1.5"
           />
 
@@ -213,18 +218,19 @@ function SubsystemSchematic2D({
               y="112"
               width="52"
               height="26"
-              rx="3"
+              rx="2"
               fill={fillFor('battery')}
               stroke={strokeFor('battery')}
-              strokeWidth="1.5"
+              strokeWidth="1.75"
             />
             <text
               x="200"
               y="128"
               textAnchor="middle"
-              fill="#E5E7EB"
+              fill="#2B2118"
               fontSize="8"
-              fontFamily="monospace"
+              fontFamily="IBM Plex Mono, monospace"
+              fontWeight="600"
             >
               4S LIPO
             </text>
@@ -237,18 +243,19 @@ function SubsystemSchematic2D({
               y="74"
               width="48"
               height="32"
-              rx="3"
+              rx="2"
               fill={fillFor('flight_controller')}
               stroke={strokeFor('flight_controller')}
-              strokeWidth="1.5"
+              strokeWidth="1.75"
             />
             <text
               x="200"
               y="93"
               textAnchor="middle"
-              fill="#E5E7EB"
+              fill="#2B2118"
               fontSize="8"
-              fontFamily="monospace"
+              fontFamily="IBM Plex Mono, monospace"
+              fontWeight="600"
             >
               FC / IMU
             </text>
@@ -262,15 +269,16 @@ function SubsystemSchematic2D({
               r="18"
               fill={fillFor('gps_module')}
               stroke={strokeFor('gps_module')}
-              strokeWidth="1.5"
+              strokeWidth="1.75"
             />
             <text
               x="200"
               y="47"
               textAnchor="middle"
-              fill="#E5E7EB"
+              fill="#2B2118"
               fontSize="8"
-              fontFamily="monospace"
+              fontFamily="IBM Plex Mono, monospace"
+              fontWeight="600"
             >
               GPS
             </text>
@@ -283,18 +291,19 @@ function SubsystemSchematic2D({
               y="88"
               width="30"
               height="34"
-              rx="3"
+              rx="2"
               fill={fillFor('telemetry_radio')}
               stroke={strokeFor('telemetry_radio')}
-              strokeWidth="1.5"
+              strokeWidth="1.75"
             />
             <text
               x="145"
               y="108"
               textAnchor="middle"
-              fill="#E5E7EB"
+              fill="#2B2118"
               fontSize="7.5"
-              fontFamily="monospace"
+              fontFamily="IBM Plex Mono, monospace"
+              fontWeight="600"
             >
               RADIO
             </text>
@@ -377,13 +386,13 @@ function ReplaySchematic2D({
     `${px(interp.gpsPos[0]).toFixed(1)},${py(interp.gpsPos[1]).toFixed(1)}`,
   ].join(' ');
 
-  const gpsColor = showVerdictMarkers ? '#F59E0B' : '#94A3B8';
+  const gpsColor = showVerdictMarkers ? '#E4572E' : '#4C6E8A';
 
   return (
-    <div className="flex h-full flex-col justify-between bg-[#0B0F14] p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#1F2937] bg-[#11161D] px-3 py-1.5 text-[11px] text-[#94A3B8]">
-        <span>{reasonLabel}</span>
-        <span className="font-mono tabular-nums text-[#38BDF8]">
+    <div className="graph-paper flex h-full flex-col justify-between p-4 text-[#2B2118]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#C9B99B] bg-[#E8DCC2]/95 px-3 py-1.5 text-[11px]">
+        <span className="font-stamp text-[#6B5B4A] uppercase">{reasonLabel}</span>
+        <span className="font-mono tabular-nums text-[#2B2118]">
           t = {currentTimeSec.toFixed(1)}s · Alt {interp.baroAltM.toFixed(1)}m · Res{' '}
           {interp.gpsImuResidualM.toFixed(1)}m
         </span>
@@ -392,7 +401,7 @@ function ReplaySchematic2D({
       <div className="flex flex-1 items-center justify-center py-1">
         <svg
           viewBox={`0 0 ${w} ${h}`}
-          className="h-48 w-full max-w-[400px]"
+          className="h-52 w-full max-w-[440px]"
           role="img"
           aria-label="2D top-down flight replay trajectory"
         >
@@ -401,8 +410,8 @@ function ReplaySchematic2D({
             y={padY}
             width={plotW}
             height={plotH}
-            fill="none"
-            stroke="#1F2937"
+            fill="rgba(232, 220, 194, 0.35)"
+            stroke="#C9B99B"
           />
 
           {/* Ghost Paths */}
@@ -410,7 +419,7 @@ function ReplaySchematic2D({
             <polyline
               fill="none"
               stroke={gpsColor}
-              strokeOpacity="0.25"
+              strokeOpacity="0.32"
               strokeWidth="1.5"
               strokeDasharray="4 3"
               points={gpsPathAll}
@@ -418,7 +427,7 @@ function ReplaySchematic2D({
           )}
           <polyline
             fill="none"
-            stroke="#38BDF8"
+            stroke="#2B2118"
             strokeOpacity="0.25"
             strokeWidth="1.5"
             points={truePathAll}
@@ -436,7 +445,7 @@ function ReplaySchematic2D({
           )}
           <polyline
             fill="none"
-            stroke="#38BDF8"
+            stroke="#2B2118"
             strokeWidth="2.5"
             points={traversedTruePts}
           />
@@ -448,7 +457,7 @@ function ReplaySchematic2D({
               y1={py(interp.truePos[1])}
               x2={px(interp.gpsPos[0])}
               y2={py(interp.gpsPos[1])}
-              stroke="#F59E0B"
+              stroke="#E4572E"
               strokeWidth="1.5"
               strokeDasharray="3 2"
             />
@@ -459,20 +468,21 @@ function ReplaySchematic2D({
             const frameAtM = interpolateTelemetryFrame(caseData.frames, m.t);
             const mx = px(frameAtM.truePos[0]);
             const my = py(frameAtM.truePos[1]);
-            const color = m.tone === 'red' ? '#EF4444' : '#F59E0B';
+            const color = m.tone === 'red' ? '#B3261E' : '#B47B1B';
             return (
               <g
                 key={m.id}
                 onClick={() => onJumpToTime(m.t)}
                 className="cursor-pointer"
               >
-                <circle cx={mx} cy={my} r="5" fill={color} stroke="#0B0F14" strokeWidth="1.5" />
+                <circle cx={mx} cy={my} r="5" fill={color} stroke="#F2E9D5" strokeWidth="1.5" />
                 <text
                   x={mx + 7}
                   y={my + (m.kind === 'peak' ? -6 : 3)}
                   fill={color}
                   fontSize="8.5"
-                  fontFamily="monospace"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fontWeight="600"
                 >
                   {m.kind.toUpperCase()} {m.t.toFixed(1)}s
                 </text>
@@ -487,7 +497,7 @@ function ReplaySchematic2D({
               cy={py(interp.gpsPos[1])}
               r="4"
               fill={gpsColor}
-              stroke="#0B0F14"
+              stroke="#F2E9D5"
               strokeWidth="1"
             />
           )}
@@ -497,8 +507,8 @@ function ReplaySchematic2D({
             cx={px(interp.truePos[0])}
             cy={py(interp.truePos[1])}
             r="5.5"
-            fill="#38BDF8"
-            stroke="#E5E7EB"
+            fill="#D9A441"
+            stroke="#2B2118"
             strokeWidth="1.5"
           />
         </svg>
@@ -512,13 +522,27 @@ interface SceneContainerProps {
   sceneMode: SceneViewMode;
   onSceneModeChange?: (mode: SceneViewMode) => void;
   lockedReplayMode?: boolean;
+  headless?: boolean;
   currentTimeSec: number;
   showVerdictMarkers: boolean;
-  selectedSubsystem: ComponentId;
+  selectedSubsystem: ComponentId | null;
   inspectedSubsystems: ReadonlySet<ComponentId>;
   focusSeq: number;
   focusFromExternal: boolean;
+  resetCameraSeq?: number;
   heightClass?: string;
+  xrayMode?: boolean;
+  onXrayModeChange?: (val: boolean) => void;
+  qualityMode?: SceneQualityMode;
+  onQualityModeChange?: (val: SceneQualityMode) => void;
+  showGpsTrack?: boolean;
+  onShowGpsTrackChange?: (val: boolean) => void;
+  followDrone?: boolean;
+  onFollowDroneChange?: (val: boolean) => void;
+  force2DOnly?: boolean;
+  onForce2DOnlyChange?: (val: boolean) => void;
+  onHoverSubsystemChange?: (id: ComponentId | null) => void;
+  onWebGLStatusChange?: (status: { show2D: boolean }) => void;
   onSelectSubsystem: (id: ComponentId) => void;
   onJumpToTime: (t: number) => void;
 }
@@ -528,23 +552,40 @@ export function SceneContainer({
   sceneMode,
   onSceneModeChange,
   lockedReplayMode = false,
+  headless = false,
   currentTimeSec,
   showVerdictMarkers,
   selectedSubsystem,
   inspectedSubsystems,
   focusSeq,
   focusFromExternal,
+  resetCameraSeq = 0,
   heightClass = 'h-64',
+  xrayMode: controlledXrayMode,
+  onXrayModeChange,
+  qualityMode: controlledQualityMode,
+  onQualityModeChange,
+  showGpsTrack: controlledShowGpsTrack,
+  onShowGpsTrackChange,
+  followDrone: controlledFollowDrone,
+  onFollowDroneChange,
+  force2DOnly: controlledForce2DOnly,
+  onForce2DOnlyChange,
+  onHoverSubsystemChange,
+  onWebGLStatusChange,
   onSelectSubsystem,
   onJumpToTime,
 }: SceneContainerProps) {
   const [webglSupported] = useState<boolean>(() => isWebGLAvailable());
   const [contextLost, setContextLost] = useState(false);
   const [renderError, setRenderError] = useState(false);
-  const [force2DOnly, setForce2DOnly] = useState(false);
-  const [xrayMode, setXrayMode] = useState(false);
-  const [showGpsTrack, setShowGpsTrack] = useState(true);
-  const [followDrone, setFollowDrone] = useState(false);
+
+  const [internalForce2DOnly, setInternalForce2DOnly] = useState(false);
+  const [internalXrayMode, setInternalXrayMode] = useState(false);
+  const [internalQualityMode, setInternalQualityMode] = useState<SceneQualityMode>('high');
+  const [internalShowGpsTrack, setInternalShowGpsTrack] = useState(true);
+  const [internalFollowDrone, setInternalFollowDrone] = useState(false);
+
   const [collapsed, setCollapsed] = useState(false);
   const [hoveredSubsystem, setHoveredSubsystem] = useState<ComponentId | null>(null);
   const [focusRequest, setFocusRequest] = useState<CameraFocusRequest>({
@@ -552,6 +593,80 @@ export function SceneContainer({
     preset: OVERVIEW_CAMERA_PRESET,
     applyDroneTilt: false,
   });
+
+  const force2DOnly = controlledForce2DOnly ?? internalForce2DOnly;
+  const xrayMode = controlledXrayMode ?? internalXrayMode;
+  const qualityMode = controlledQualityMode ?? internalQualityMode;
+  const showGpsTrack = controlledShowGpsTrack ?? internalShowGpsTrack;
+  const followDrone = controlledFollowDrone ?? internalFollowDrone;
+
+  const updateForce2DOnly = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof updater === 'function' ? updater(force2DOnly) : updater;
+      if (onForce2DOnlyChange) {
+        onForce2DOnlyChange(next);
+      } else {
+        setInternalForce2DOnly(next);
+      }
+    },
+    [force2DOnly, onForce2DOnlyChange],
+  );
+
+  const updateXrayMode = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof updater === 'function' ? updater(xrayMode) : updater;
+      if (onXrayModeChange) {
+        onXrayModeChange(next);
+      } else {
+        setInternalXrayMode(next);
+      }
+    },
+    [xrayMode, onXrayModeChange],
+  );
+
+  const updateQualityMode = useCallback(
+    (updater: SceneQualityMode | ((prev: SceneQualityMode) => SceneQualityMode)) => {
+      const next = typeof updater === 'function' ? updater(qualityMode) : updater;
+      if (onQualityModeChange) {
+        onQualityModeChange(next);
+      } else {
+        setInternalQualityMode(next);
+      }
+    },
+    [qualityMode, onQualityModeChange],
+  );
+
+  const updateShowGpsTrack = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof updater === 'function' ? updater(showGpsTrack) : updater;
+      if (onShowGpsTrackChange) {
+        onShowGpsTrackChange(next);
+      } else {
+        setInternalShowGpsTrack(next);
+      }
+    },
+    [showGpsTrack, onShowGpsTrackChange],
+  );
+
+  const updateFollowDrone = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) => {
+      const next = typeof updater === 'function' ? updater(followDrone) : updater;
+      if (onFollowDroneChange) {
+        onFollowDroneChange(next);
+      } else {
+        setInternalFollowDrone(next);
+      }
+    },
+    [followDrone, onFollowDroneChange],
+  );
+
+  const handleHoverSubsystem = useCallback(
+    (id: ComponentId | null) => {
+      setHoveredSubsystem(id);
+      onHoverSubsystemChange?.(id);
+    },
+    [onHoverSubsystemChange],
+  );
 
   const projection = useMemo(
     () => projectTrajectoryToScene(caseData.frames),
@@ -564,18 +679,18 @@ export function SceneContainer({
 
   // Reset camera cleanly when switching cases or modes
   useEffect(() => {
-    setHoveredSubsystem(null);
-    setFollowDrone(false);
+    handleHoverSubsystem(null);
+    updateFollowDrone(false);
     setFocusRequest((prev) => ({
       seq: prev.seq + 1,
       preset: sceneMode === 'replay' ? replayOverviewPreset : OVERVIEW_CAMERA_PRESET,
       applyDroneTilt: false,
     }));
-  }, [caseData.id, sceneMode, replayOverviewPreset]);
+  }, [caseData.id, sceneMode, replayOverviewPreset, handleHoverSubsystem, updateFollowDrone]);
 
-  // Smoothly focus subsystem when clicked in wreckage mode
+  // Smoothly focus subsystem when selected in wreckage mode
   useEffect(() => {
-    if (focusSeq === 0 || sceneMode !== 'wreckage') {
+    if (focusSeq === 0 || sceneMode !== 'wreckage' || !selectedSubsystem) {
       return;
     }
     setFocusRequest((prev) => ({
@@ -586,15 +701,24 @@ export function SceneContainer({
   }, [focusSeq, sceneMode, selectedSubsystem, focusFromExternal]);
 
   const handleResetCamera = useCallback(() => {
-    setFollowDrone(false);
+    updateFollowDrone(false);
     setFocusRequest((prev) => ({
       seq: prev.seq + 1,
       preset: sceneMode === 'replay' ? replayOverviewPreset : OVERVIEW_CAMERA_PRESET,
       applyDroneTilt: false,
     }));
-  }, [sceneMode, replayOverviewPreset]);
+  }, [sceneMode, replayOverviewPreset, updateFollowDrone]);
+
+  useEffect(() => {
+    if (resetCameraSeq === 0) return;
+    handleResetCamera();
+  }, [resetCameraSeq, handleResetCamera]);
 
   const show2D = force2DOnly || !webglSupported || contextLost || renderError;
+
+  useEffect(() => {
+    onWebGLStatusChange?.({ show2D });
+  }, [show2D, onWebGLStatusChange]);
 
   // Keyboard shortcuts X (X-Ray) and R (Reset Camera)
   useEffect(() => {
@@ -617,21 +741,21 @@ export function SceneContainer({
       }
       const key = event.key.toLowerCase();
       if (key === 'x' && !show2D && sceneMode === 'wreckage') {
-        setXrayMode((prev) => !prev);
+        updateXrayMode((prev) => !prev);
       } else if (key === 'r' && !show2D) {
         handleResetCamera();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [show2D, sceneMode, handleResetCamera]);
+  }, [show2D, sceneMode, handleResetCamera, updateXrayMode]);
 
   const activeDisplayId = hoveredSubsystem ?? selectedSubsystem;
-  const activeMeta = getSubsystemMeta(activeDisplayId);
-  const mappedPanel = getPanelMeta(activeMeta.defaultPanel);
+  const activeMeta = activeDisplayId ? getSubsystemMeta(activeDisplayId) : null;
+  const mappedPanel = activeMeta ? getPanelMeta(activeMeta.defaultPanel) : null;
 
   const fallbackReason = force2DOnly
-    ? '2D Mode Active'
+    ? '2D Blueprint Mode'
     : contextLost
       ? 'WebGL context lost — 2D Fallback'
       : renderError
@@ -656,32 +780,137 @@ export function SceneContainer({
         inspectedSubsystems={inspectedSubsystems}
         reasonLabel={`${fallbackReason} · Click any subsystem to inspect`}
         onSelectSubsystem={onSelectSubsystem}
-        onHoverSubsystem={setHoveredSubsystem}
+        onHoverSubsystem={handleHoverSubsystem}
       />
     );
+
+  const viewportBody = (
+    <div className={`relative w-full bg-[#1A1612] ${headless ? 'h-full' : heightClass}`}>
+      {show2D ? (
+        fallbackNode
+      ) : (
+        <SceneErrorBoundary
+          onError={() => setRenderError(true)}
+          fallback={fallbackNode}
+        >
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center bg-[#1A1612] font-stamp text-xs tracking-wider text-[#E8DCC2]">
+                OPENING CRASH SITE DOSSIER SCENE...
+              </div>
+            }
+          >
+            <CrashSceneCanvas
+              caseData={caseData}
+              sceneMode={sceneMode}
+              currentTimeSec={currentTimeSec}
+              showGpsTrack={showGpsTrack}
+              followDrone={followDrone}
+              showVerdictMarkers={showVerdictMarkers}
+              selectedSubsystem={selectedSubsystem}
+              hoveredSubsystem={hoveredSubsystem}
+              inspectedSubsystems={inspectedSubsystems}
+              xrayMode={xrayMode}
+              qualityMode={qualityMode}
+              focusRequest={focusRequest}
+              onSelectSubsystem={onSelectSubsystem}
+              onHoverSubsystem={handleHoverSubsystem}
+              onJumpToTime={onJumpToTime}
+              onContextLost={() => setContextLost(true)}
+            />
+          </Suspense>
+
+          {/* Warm Golden-Hour / Forensic Dusk CSS Vignette */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse at center, transparent 58%, rgba(18, 14, 10, 0.58) 100%)',
+            }}
+          />
+
+          {/* Compact embedded HUD when not in headless full-screen workspace */}
+          {!headless && (
+            <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-[2px] border border-[#C9B99B]/40 bg-[#1A1612]/90 px-2.5 py-1 text-[11px] text-[#E8DCC2] backdrop-blur-xs">
+                {sceneMode === 'replay' ? (
+                  <span className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1.5 text-[#D9A441]">
+                      <span className="h-2 w-2 rounded-full bg-[#D9A441]" />
+                      True IMU
+                    </span>
+                    {showGpsTrack && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 ${
+                          showVerdictMarkers ? 'text-[#E4572E]' : 'text-[#89A8C4]'
+                        }`}
+                      >
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            showVerdictMarkers ? 'bg-[#E4572E]' : 'bg-[#4C6E8A]'
+                          }`}
+                        />
+                        GPS Track
+                      </span>
+                    )}
+                  </span>
+                ) : activeMeta && mappedPanel ? (
+                  <>
+                    <span className="text-[#D9A441]">{activeMeta.name}</span> →{' '}
+                    {mappedPanel.shortLabel}
+                  </>
+                ) : (
+                  <>Click any drone part to inspect · Drag to orbit · Scroll to zoom</>
+                )}
+              </span>
+              <span className="rounded-[2px] border border-[#C9B99B]/40 bg-[#1A1612]/90 px-2 py-1 font-mono text-[10px] tabular-nums text-[#E8DCC2]/85 backdrop-blur-xs">
+                {sceneMode === 'replay'
+                  ? `t = ${currentTimeSec.toFixed(1)}s · ${followDrone ? 'FOLLOW' : 'OVERVIEW'}`
+                  : xrayMode
+                    ? 'X-RAY ON'
+                    : 'HULL OPAQUE'}
+              </span>
+            </div>
+          )}
+        </SceneErrorBoundary>
+      )}
+    </div>
+  );
+
+  if (headless) {
+    return (
+      <div
+        aria-label={sceneMode === 'replay' ? '3D Flight Replay Viewport' : '3D Wreckage Inspection Viewport'}
+        className="relative h-full w-full overflow-hidden bg-[#1A1612]"
+      >
+        {viewportBody}
+      </div>
+    );
+  }
 
   return (
     <section
       aria-label={sceneMode === 'replay' ? '3D Flight Replay Viewport' : '3D Wreckage Inspection Viewport'}
-      className="overflow-hidden rounded-lg border border-[#1F2937] bg-[#11161D]"
+      className="overflow-hidden rounded-[2px] border border-[#C9B99B]/40 bg-[#1A1612]"
     >
-      {/* Compact Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2937] px-3 py-2">
+      {/* Compact Toolbar for Embedded Scene (e.g. ResultScreen) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9B99B]/25 bg-[#231D17] px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           {!lockedReplayMode && onSceneModeChange ? (
             <div
               role="group"
               aria-label="3D Viewport Mode"
-              className="inline-flex rounded border border-[#1F2937] bg-[#0B0F14] p-0.5"
+              className="inline-flex rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] p-0.5"
             >
               <button
                 type="button"
                 onClick={() => onSceneModeChange('wreckage')}
                 aria-pressed={sceneMode === 'wreckage'}
-                className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
                   sceneMode === 'wreckage'
-                    ? 'bg-[#38BDF8]/20 text-[#38BDF8]'
-                    : 'text-[#94A3B8] hover:text-[#E5E7EB]'
+                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
+                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
                 }`}
               >
                 <Box className="h-3 w-3" />
@@ -691,10 +920,10 @@ export function SceneContainer({
                 type="button"
                 onClick={() => onSceneModeChange('replay')}
                 aria-pressed={sceneMode === 'replay'}
-                className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[11px] font-medium transition-colors ${
                   sceneMode === 'replay'
-                    ? 'bg-[#38BDF8]/20 text-[#38BDF8]'
-                    : 'text-[#94A3B8] hover:text-[#E5E7EB]'
+                    ? 'bg-[#D9A441]/25 text-[#D9A441]'
+                    : 'text-[#C9B99B] hover:text-[#E8DCC2]'
                 }`}
               >
                 <Route className="h-3 w-3" />
@@ -703,15 +932,15 @@ export function SceneContainer({
             </div>
           ) : (
             <div className="flex items-center gap-1.5">
-              <Route className="h-4 w-4 text-[#38BDF8]" />
-              <h2 className="text-xs font-semibold tracking-wider text-[#E5E7EB] uppercase">
+              <Route className="h-4 w-4 text-[#D9A441]" />
+              <h2 className="font-stamp text-xs tracking-wider text-[#E8DCC2] uppercase">
                 3D Flight Reconstruction
               </h2>
             </div>
           )}
 
-          {sceneMode === 'wreckage' && (
-            <span className="hidden rounded border border-[#1F2937] bg-[#0B0F14] px-2 py-0.5 text-[11px] text-[#38BDF8] sm:inline-flex">
+          {sceneMode === 'wreckage' && activeMeta && mappedPanel && (
+            <span className="hidden rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] px-2 py-0.5 text-[11px] text-[#D9A441] sm:inline-flex">
               {hoveredSubsystem ? 'Hover' : 'Focused'}: {activeMeta.name} → {mappedPanel.shortLabel}
             </span>
           )}
@@ -722,13 +951,13 @@ export function SceneContainer({
             <button
               type="button"
               disabled={show2D || collapsed}
-              onClick={() => setXrayMode((prev) => !prev)}
+              onClick={() => updateXrayMode((prev) => !prev)}
               aria-pressed={xrayMode}
               title="Toggle X-Ray chassis transparency (Shortcut: X)"
-              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium transition-colors ${
                 xrayMode && !show2D
-                  ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#38BDF8]'
-                  : 'border-[#1F2937] bg-[#0B0F14] text-[#94A3B8] hover:border-[#38BDF8]/50 hover:text-[#E5E7EB]'
+                  ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
+                  : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2]'
               } disabled:cursor-not-allowed disabled:opacity-45`}
             >
               <Eye className="h-3 w-3" />
@@ -739,12 +968,12 @@ export function SceneContainer({
               <button
                 type="button"
                 disabled={collapsed}
-                onClick={() => setShowGpsTrack((prev) => !prev)}
+                onClick={() => updateShowGpsTrack((prev) => !prev)}
                 aria-pressed={showGpsTrack}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
                   showGpsTrack
-                    ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
-                    : 'border-[#1F2937] bg-[#0B0F14] text-[#94A3B8] hover:text-[#E5E7EB]'
+                    ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
+                    : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
                 } disabled:opacity-45`}
               >
                 <Navigation className="h-3 w-3" />
@@ -753,12 +982,12 @@ export function SceneContainer({
               <button
                 type="button"
                 disabled={show2D || collapsed}
-                onClick={() => setFollowDrone((prev) => !prev)}
+                onClick={() => updateFollowDrone((prev) => !prev)}
                 aria-pressed={followDrone}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
                   followDrone && !show2D
-                    ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
-                    : 'border-[#1F2937] bg-[#0B0F14] text-[#94A3B8] hover:text-[#E5E7EB]'
+                    ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
+                    : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
                 } disabled:cursor-not-allowed disabled:opacity-45`}
               >
                 <Crosshair className="h-3 w-3" />
@@ -770,9 +999,27 @@ export function SceneContainer({
           <button
             type="button"
             disabled={show2D || collapsed}
+            onClick={() =>
+              updateQualityMode((prev) => (prev === 'high' ? 'low' : 'high'))
+            }
+            aria-pressed={qualityMode === 'high'}
+            title="Toggle dynamic 3D shadows and resolution"
+            className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
+              qualityMode === 'high' && !show2D
+                ? 'border-[#D9A441]/60 bg-[#D9A441]/10 text-[#E8DCC2]'
+                : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:text-[#E8DCC2]'
+            } disabled:cursor-not-allowed disabled:opacity-45`}
+          >
+            <Sun className="h-3 w-3" />
+            Shadows: {qualityMode === 'high' ? 'High' : 'Low'}
+          </button>
+
+          <button
+            type="button"
+            disabled={show2D || collapsed}
             onClick={handleResetCamera}
             title="Reset 3D camera overview (Shortcut: R)"
-            className="inline-flex items-center gap-1 rounded border border-[#1F2937] bg-[#0B0F14] px-2 py-1 text-[11px] font-medium text-[#94A3B8] hover:border-[#38BDF8]/50 hover:text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] px-2 py-1 text-[11px] font-medium text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <RotateCcw className="h-3 w-3" />
             Reset (R)
@@ -780,12 +1027,12 @@ export function SceneContainer({
 
           <button
             type="button"
-            onClick={() => setForce2DOnly((prev) => !prev)}
+            onClick={() => updateForce2DOnly((prev) => !prev)}
             aria-pressed={force2DOnly}
-            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[11px] font-medium ${
               force2DOnly
-                ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
-                : 'border-[#1F2937] bg-[#0B0F14] text-[#94A3B8] hover:border-[#38BDF8]/50 hover:text-[#E5E7EB]'
+                ? 'border-[#D9A441] bg-[#D9A441]/20 text-[#D9A441]'
+                : 'border-[#C9B99B]/30 bg-[#1A1612] text-[#C9B99B] hover:border-[#D9A441]/60 hover:text-[#E8DCC2]'
             }`}
           >
             <Layers className="h-3 w-3" />
@@ -798,7 +1045,7 @@ export function SceneContainer({
               onClick={() => setCollapsed((prev) => !prev)}
               aria-expanded={!collapsed}
               aria-label={collapsed ? 'Expand crash viewport' : 'Collapse crash viewport'}
-              className="inline-flex items-center gap-1 rounded border border-[#1F2937] bg-[#0B0F14] px-2 py-1 text-[11px] text-[#94A3B8] hover:text-[#E5E7EB]"
+              className="inline-flex items-center gap-1 rounded-[2px] border border-[#C9B99B]/30 bg-[#1A1612] px-2 py-1 text-[11px] text-[#C9B99B] hover:text-[#E8DCC2]"
             >
               {collapsed ? (
                 <>
@@ -816,86 +1063,7 @@ export function SceneContainer({
         </div>
       </div>
 
-      {!collapsed && (
-        <div className={`relative w-full bg-[#0B0F14] ${heightClass}`}>
-          {show2D ? (
-            fallbackNode
-          ) : (
-            <SceneErrorBoundary
-              onError={() => setRenderError(true)}
-              fallback={fallbackNode}
-            >
-              <Suspense
-                fallback={
-                  <div className="flex h-full items-center justify-center text-xs text-[#94A3B8]">
-                    Initializing 3D crash inspection scene...
-                  </div>
-                }
-              >
-                <CrashSceneCanvas
-                  caseData={caseData}
-                  sceneMode={sceneMode}
-                  currentTimeSec={currentTimeSec}
-                  showGpsTrack={showGpsTrack}
-                  followDrone={followDrone}
-                  showVerdictMarkers={showVerdictMarkers}
-                  selectedSubsystem={selectedSubsystem}
-                  hoveredSubsystem={hoveredSubsystem}
-                  inspectedSubsystems={inspectedSubsystems}
-                  xrayMode={xrayMode}
-                  focusRequest={focusRequest}
-                  onSelectSubsystem={onSelectSubsystem}
-                  onHoverSubsystem={setHoveredSubsystem}
-                  onJumpToTime={onJumpToTime}
-                  onContextLost={() => setContextLost(true)}
-                />
-              </Suspense>
-
-              {/* Lightweight Viewport HUD Overlay */}
-              <div className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded border border-[#1F2937] bg-[#11161D]/90 px-2 py-1 text-[11px] text-[#E5E7EB] backdrop-blur-xs">
-                  {sceneMode === 'replay' ? (
-                    <span className="flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1 text-[#38BDF8]">
-                        <span className="h-2 w-2 rounded-full bg-[#38BDF8]" />
-                        True IMU
-                      </span>
-                      {showGpsTrack && (
-                        <span
-                          className={`inline-flex items-center gap-1 ${
-                            showVerdictMarkers ? 'text-[#F59E0B]' : 'text-[#94A3B8]'
-                          }`}
-                        >
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              showVerdictMarkers ? 'bg-[#F59E0B]' : 'bg-[#94A3B8]'
-                            }`}
-                          />
-                          GPS Track
-                        </span>
-                      )}
-                    </span>
-                  ) : hoveredSubsystem ? (
-                    <>
-                      <span className="text-[#38BDF8]">{activeMeta.name}</span> →{' '}
-                      {mappedPanel.shortLabel}
-                    </>
-                  ) : (
-                    <>Click any drone part to inspect · Drag to orbit · Scroll to zoom</>
-                  )}
-                </span>
-                <span className="rounded border border-[#1F2937] bg-[#11161D]/90 px-2 py-1 font-mono text-[10px] tabular-nums text-[#94A3B8] backdrop-blur-xs">
-                  {sceneMode === 'replay'
-                    ? `t = ${currentTimeSec.toFixed(1)}s · ${followDrone ? 'FOLLOW' : 'OVERVIEW'}`
-                    : xrayMode
-                      ? 'X-RAY ON'
-                      : 'HULL OPAQUE'}
-                </span>
-              </div>
-            </SceneErrorBoundary>
-          )}
-        </div>
-      )}
+      {!collapsed && viewportBody}
     </section>
   );
 }
