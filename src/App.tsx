@@ -1,13 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { CaseBrief } from './components/CaseBrief';
 import { CaseDesk } from './components/CaseDesk';
+import { FieldManualModal } from './components/FieldManualModal';
 import { ResultScreen } from './components/ResultScreen';
 import { Workspace } from './components/Workspace';
 import { HANDCRAFTED_CASES, getCaseById } from './data/handcraftedCases';
 import { MAX_SEED, MIN_SEED, generateCase, isProceduralCaseId } from './domain/caseGenerator';
 import { evaluateVerdict } from './domain/scoring';
 import type { CaseData, CauseId, Difficulty, VerdictResult } from './domain/types';
+import {
+  type OnboardingState,
+  loadOnboardingState,
+  markManualSeen,
+  resetOnboardingState,
+  setGuidedWalkthroughDismissed,
+} from './lib/onboardingStorage';
 import {
   type ProgressMap,
   loadCaseProgress,
@@ -48,8 +56,77 @@ export function App() {
     initialRoute.generatedCases,
   );
   const [progressByCase, setProgressByCase] = useState<ProgressMap>(() => loadCaseProgress());
+  const [onboarding, setOnboarding] = useState<OnboardingState>(() => loadOnboardingState());
+  const [isManualOpen, setIsManualOpen] = useState<boolean>(
+    () => initialRoute.screen.kind === 'desk' && !loadOnboardingState().hasSeenManual,
+  );
+  const [manualTab, setManualTab] = useState<'steps' | 'causes'>('steps');
+  const autoOpenedManualRef = useRef(
+    initialRoute.screen.kind === 'desk' && !loadOnboardingState().hasSeenManual,
+  );
+  const resetDuringManualSessionRef = useRef(false);
   const [pinnedByCase, setPinnedByCase] = useState<Record<string, ReadonlySet<string>>>({});
   const [resultsByCase, setResultsByCase] = useState<Record<string, VerdictResult>>({});
+
+  useEffect(() => {
+    if (screen.kind === 'desk' && !onboarding.hasSeenManual && !autoOpenedManualRef.current) {
+      autoOpenedManualRef.current = true;
+      setManualTab('steps');
+      setIsManualOpen(true);
+    }
+  }, [screen.kind, onboarding.hasSeenManual]);
+
+  const handleOpenManual = useCallback((initialTab: 'steps' | 'causes' = 'steps') => {
+    resetDuringManualSessionRef.current = false;
+    setManualTab(initialTab);
+    setIsManualOpen(true);
+  }, []);
+
+  const handleCloseManual = useCallback(() => {
+    setIsManualOpen(false);
+    if (!resetDuringManualSessionRef.current) {
+      setOnboarding(markManualSeen());
+    }
+    resetDuringManualSessionRef.current = false;
+  }, []);
+
+  const handleResetWalkthrough = useCallback(() => {
+    resetDuringManualSessionRef.current = true;
+    setOnboarding(resetOnboardingState());
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (event.key.toLowerCase() !== 'h') {
+        return;
+      }
+      if (isManualOpen) {
+        event.preventDefault();
+        handleCloseManual();
+        return;
+      }
+      if (document.querySelector('dialog[open]') !== null) {
+        return;
+      }
+      event.preventDefault();
+      handleOpenManual('steps');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isManualOpen, handleCloseManual, handleOpenManual]);
 
   const resolveCaseById = (caseId: string): CaseData | undefined =>
     generatedCases[caseId] ?? getCaseById(caseId);
@@ -138,7 +215,10 @@ export function App() {
       }`}
     >
       {screen.kind !== 'workspace' && (
-        <AppHeader onBackToDesk={() => setScreen({ kind: 'desk' })} />
+        <AppHeader
+          onBackToDesk={() => setScreen({ kind: 'desk' })}
+          onOpenManual={() => handleOpenManual('steps')}
+        />
       )}
 
       {screen.kind === 'desk' || !activeCase ? (
@@ -196,6 +276,9 @@ export function App() {
           pinnedClueIds={activePins}
           postVerdictReview={Boolean(activeResult) && screen.kind === 'workspace' && screen.reviewMode}
           initialTimeSec={screen.kind === 'workspace' ? (screen.initialTimeSec ?? 0) : 0}
+          dismissedGuidedWalkthrough={onboarding.dismissedGuidedWalkthrough}
+          onDismissGuidedWalkthrough={() => setOnboarding(setGuidedWalkthroughDismissed(true))}
+          onOpenManual={handleOpenManual}
           onTogglePin={(clueId) => handleTogglePin(activeCase.id, clueId)}
           onClearPins={() => handleClearPins(activeCase.id)}
           onSubmitVerdict={(selectedCause) =>
@@ -208,6 +291,13 @@ export function App() {
           onOpenBrief={() => setScreen({ kind: 'brief', caseId: activeCase.id })}
         />
       )}
+
+      <FieldManualModal
+        isOpen={isManualOpen}
+        initialTab={manualTab}
+        onClose={handleCloseManual}
+        onResetWalkthrough={handleResetWalkthrough}
+      />
     </div>
   );
 }

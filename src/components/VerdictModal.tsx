@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AlertTriangle, Bookmark, Check, Clock, FileCheck2, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Bookmark, Check, Clock, FileCheck2, X } from 'lucide-react';
 import { CAUSES, getSubsystemMeta } from '../domain/subsystems';
 import type { CaseData, CauseId, ClueDefinition } from '../domain/types';
 
@@ -9,6 +9,7 @@ interface VerdictModalProps {
   pinnedClues: readonly ClueDefinition[];
   onClose: () => void;
   onUnpinClue: (clueId: string) => void;
+  onOpenManual?: () => void;
   onSubmitVerdict: (selectedCause: CauseId) => void;
 }
 
@@ -18,6 +19,7 @@ export function VerdictModal({
   pinnedClues,
   onClose,
   onUnpinClue,
+  onOpenManual,
   onSubmitVerdict,
 }: VerdictModalProps) {
   const [selectedCause, setSelectedCause] = useState<CauseId | null>(null);
@@ -149,15 +151,29 @@ export function VerdictModal({
               OFFICIAL CAUSE DETERMINATION
             </h1>
           </div>
-          <button
-            type="button"
-            disabled={isStamping}
-            onClick={handleCloseSafe}
-            aria-label="Close verdict modal"
-            className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-1 text-[#6B5B4A] hover:border-[#B3261E] hover:text-[#B3261E] disabled:opacity-45"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenManual && (
+              <button
+                type="button"
+                disabled={isStamping}
+                onClick={onOpenManual}
+                title="Compare the 4 crash causes in the Pocket Field Manual"
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#B5842A] bg-[#F3DFAD] px-2.5 py-1 font-mono text-[11px] font-bold text-[#2B2118] hover:bg-[#D9A441] disabled:opacity-45"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[#2B2118]" />
+                <span>Field Manual (H)</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isStamping}
+              onClick={handleCloseSafe}
+              aria-label="Close verdict modal"
+              className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-1 text-[#6B5B4A] hover:border-[#B3261E] hover:text-[#B3261E] disabled:opacity-45"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Step 1: 4 Suspect-Sheet Cause Cards (2x2 Grid) */}

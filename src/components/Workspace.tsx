@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, use
 import {
   ArrowLeft,
   BatteryCharging,
+  BookOpen,
   Box,
   Briefcase,
   Check,
@@ -37,6 +38,7 @@ import type {
 import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { EvidencePinboard } from './EvidencePinboard';
+import { GuidedCoachNote } from './GuidedCoachNote';
 import { VerdictModal } from './VerdictModal';
 import { FlightPathPanel } from './panels/FlightPathPanel';
 import { GpsImuPanel } from './panels/GpsImuPanel';
@@ -54,6 +56,9 @@ interface WorkspaceProps {
   pinnedClueIds: ReadonlySet<string>;
   postVerdictReview: boolean;
   initialTimeSec?: number;
+  dismissedGuidedWalkthrough: boolean;
+  onDismissGuidedWalkthrough: () => void;
+  onOpenManual: (initialTab?: 'steps' | 'causes') => void;
   onTogglePin: (clueId: string) => void;
   onClearPins: () => void;
   onSubmitVerdict: (selectedCause: CauseId) => void;
@@ -96,6 +101,9 @@ export function Workspace({
   pinnedClueIds,
   postVerdictReview,
   initialTimeSec = 0,
+  dismissedGuidedWalkthrough,
+  onDismissGuidedWalkthrough,
+  onOpenManual,
   onTogglePin,
   onClearPins,
   onSubmitVerdict,
@@ -441,22 +449,15 @@ export function Workspace({
             </button>
           </div>
 
-          {showTrackerHelp ? (
+          {showTrackerHelp && (
             <div className="rounded-[2px] border border-[#D9A441]/45 bg-[#1A1612]/95 px-3 py-1 font-sans text-[11px] text-[#E8DCC2] shadow-md">
               Click any pulsing orange subsystem on the drone to open its chart sheet, pin key
               anomalies to your Evidence Bag, then file your Verdict.
             </div>
-          ) : (
-            caseData.code === 'CC-01' &&
-            inspectedSubsystems.size === 0 && (
-              <div className="rounded-[2px] border border-[#E4572E]/60 bg-[#1A1612]/95 px-2.5 py-0.5 font-sans text-[11px] text-[#FFB89E] shadow-md">
-                Click any glowing orange part on the drone to begin.
-              </div>
-            )
           )}
         </div>
 
-        {/* Top-Right Verdict Stamp & Post-Verdict Return */}
+        {/* Top-Right Field Manual, Verdict Stamp & Post-Verdict Return */}
         <div className="pointer-events-auto flex items-center gap-2">
           {postVerdictReview && (
             <div className="hidden items-center gap-1.5 rounded-[2px] border border-[#D9A441]/60 bg-[#1A1612]/92 px-2.5 py-1 text-[11px] shadow-lg sm:flex">
@@ -483,6 +484,17 @@ export function Workspace({
 
           <button
             type="button"
+            onClick={() => onOpenManual('steps')}
+            title="Open Pocket Field Manual & 4-Cause Cheat Sheet (Shortcut: H)"
+            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#B5842A] bg-[#F3DFAD] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#2B2118] shadow-lg transition-colors hover:bg-[#D9A441]"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-[#2B2118]" />
+            <span className="hidden sm:inline">Field Manual</span>
+            <span>(H)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsVerdictModalOpen(true)}
             className="inline-flex items-center gap-2 rounded-[2px] border-2 border-[#B3261E] bg-[#E8DCC2] px-3 py-1.5 font-stamp text-xs font-bold tracking-wider text-[#B3261E] shadow-lg transition-colors hover:bg-[#F2E9D5]"
           >
@@ -495,40 +507,61 @@ export function Workspace({
         </div>
       </header>
 
-      {/* Subtle Hover / Active Status Pill Below Header when Drawer is Closed */}
-      {!isDrawerOpen && (focusedSubsystemMeta || sceneMode === 'replay') && (
-        <div className="pointer-events-none fixed top-16 left-3 z-10 hidden sm:block">
-          <div className="rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/88 px-2.5 py-1 font-mono text-[11px] text-[#E8DCC2] backdrop-blur-xs">
-            {sceneMode === 'replay' ? (
-              <span className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 text-[#D9A441]">
-                  <span className="h-2 w-2 rounded-full bg-[#D9A441]" />
-                  True IMU
-                </span>
-                {showGpsTrack && (
-                  <span
-                    className={`inline-flex items-center gap-1.5 ${
-                      postVerdictReview ? 'text-[#E4572E]' : 'text-[#89A8C4]'
-                    }`}
-                  >
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        postVerdictReview ? 'bg-[#E4572E]' : 'bg-[#4C6E8A]'
-                      }`}
-                    />
-                    GPS Track
+      {/* Top-Left Floating Stack: Case 01 Guided Coach Slip + Hover / Active Target Pill */}
+      {(() => {
+        const showGuidedCoach =
+          caseData.code === 'CC-01' &&
+          !dismissedGuidedWalkthrough &&
+          !postVerdictReview;
+        const showTargetPill = !isDrawerOpen && (Boolean(focusedSubsystemMeta) || sceneMode === 'replay');
+        if (!showGuidedCoach && !showTargetPill) {
+          return null;
+        }
+        return (
+          <div className="pointer-events-none fixed top-[68px] left-3 z-20 flex flex-col items-start gap-2">
+            {showGuidedCoach && (
+              <GuidedCoachNote
+                inspectedCount={inspectedSubsystems.size}
+                isDrawerOpen={isDrawerOpen}
+                pinnedCount={pinnedClues.length}
+                onDismiss={onDismissGuidedWalkthrough}
+              />
+            )}
+
+            {showTargetPill && (
+              <div className="hidden rounded-[2px] border border-[#C9B99B]/35 bg-[#1A1612]/88 px-2.5 py-1 font-mono text-[11px] text-[#E8DCC2] backdrop-blur-xs sm:block">
+                {sceneMode === 'replay' ? (
+                  <span className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1.5 text-[#D9A441]">
+                      <span className="h-2 w-2 rounded-full bg-[#D9A441]" />
+                      True IMU
+                    </span>
+                    {showGpsTrack && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 ${
+                          postVerdictReview ? 'text-[#E4572E]' : 'text-[#89A8C4]'
+                        }`}
+                      >
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            postVerdictReview ? 'bg-[#E4572E]' : 'bg-[#4C6E8A]'
+                          }`}
+                        />
+                        GPS Track
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-            ) : focusedSubsystemMeta ? (
-              <span>
-                Target: <span className="text-[#D9A441]">{focusedSubsystemMeta.name}</span> →{' '}
-                {getPanelMeta(focusedSubsystemMeta.defaultPanel).shortLabel}
-              </span>
-            ) : null}
+                ) : focusedSubsystemMeta ? (
+                  <span>
+                    Target: <span className="text-[#D9A441]">{focusedSubsystemMeta.name}</span> →{' '}
+                    {getPanelMeta(focusedSubsystemMeta.defaultPanel).shortLabel}
+                  </span>
+                ) : null}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Right Sliding Aged-Paper Evidence Drawer (Starts Closed) */}
       <aside
@@ -1031,6 +1064,7 @@ export function Workspace({
         pinnedClues={pinnedClues}
         onClose={() => setIsVerdictModalOpen(false)}
         onUnpinClue={onTogglePin}
+        onOpenManual={() => onOpenManual('causes')}
         onSubmitVerdict={(selectedCause) => {
           setIsVerdictModalOpen(false);
           onSubmitVerdict(selectedCause);

@@ -163,6 +163,14 @@ export function CaseDesk({
                       <PaperclipCluster difficulty={c.difficulty} />
                     </div>
 
+                    {c.code === 'CC-01' && !progress?.solved && (
+                      <div>
+                        <span className="inline-block rounded-[2px] border border-[#9F6F1B] bg-[#D9A441] px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#2B2118] uppercase">
+                          RECOMMENDED FIRST CASE · GUIDED
+                        </span>
+                      </div>
+                    )}
+
                     {progress && (
                       <div className="pt-0.5">
                         {progress.solved ? (

@@ -52,7 +52,10 @@ export function GpsImuPanel({
 
   return (
     <div className="space-y-3.5 text-[#2B2118]">
-      <PanelQuestionBanner question="Does GPS velocity/position agree with onboard inertial (IMU) readings?" />
+      <PanelQuestionBanner
+        question="Does GPS velocity/position agree with onboard inertial (IMU) readings?"
+        baseline="Normal: GPS-IMU gap < 2m & Gyro-Accel delta < 6° · Suspicious: gap > 10m OR gyro delta > 18°."
+      />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">

@@ -89,7 +89,10 @@ export function FlightPathPanel({
 
   return (
     <div className="space-y-3.5 text-[#2B2118]">
-      <PanelQuestionBanner question="Does GPS track match true flight path and barometric altitude?" />
+      <PanelQuestionBanner
+        question="Does GPS track match true flight path and barometric altitude?"
+        baseline="Normal: GPS & baro altitudes track together (< 2m gap) · Suspicious: tracks split apart mid-flight."
+      />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">

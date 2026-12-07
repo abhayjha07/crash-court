@@ -42,7 +42,10 @@ export function TimelinePanel({
 
   return (
     <div className="space-y-3.5 text-[#2B2118]">
-      <PanelQuestionBanner question="What exact sequence of alerts and mode changes preceded the impact?" />
+      <PanelQuestionBanner
+        question="What exact sequence of alerts and mode changes preceded the impact?"
+        baseline="Normal: routine flight status logs · Suspicious: uncommanded mode flips, sensor alarms, or sudden roll/pitch spikes."
+      />
 
       <ol className="space-y-2">
         {events.map((evt) => {

@@ -82,7 +82,10 @@ export function VibrationPanel({
 
   return (
     <div className="space-y-3.5 text-[#2B2118]">
-      <PanelQuestionBanner question="Are the motors running evenly, or do we see abnormal structural or acoustic frequency spikes?" />
+      <PanelQuestionBanner
+        question="Are the motors running evenly, or do we see abnormal structural or acoustic frequency spikes?"
+        baseline="Normal: spectrum < 0.4g & balanced motors · Suspicious: sharp 115–180 Hz peak + 100% motor OR 8–28 Hz aliased spike."
+      />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-[2px] border border-[#C9B99B] bg-[#F2E9D5] p-2.5">

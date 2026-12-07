@@ -55,7 +55,10 @@ export function MessageLogPanel({
 
   return (
     <div className="space-y-3.5 text-[#2B2118]">
-      <PanelQuestionBanner question="Did every flight command come from the pilot with a valid cryptographic signature?" />
+      <PanelQuestionBanner
+        question="Did every flight command come from the pilot with a valid cryptographic signature?"
+        baseline="Normal: all commands signed & sequential · Suspicious: unsigned, invalid signature, or duplicate seq."
+      />
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#C9B99B] bg-[#EFE5CE] p-2.5">
