@@ -94,8 +94,14 @@ export function CaseDesk({
 
   return (
     <main className="pointer-events-none relative z-20 flex min-h-screen flex-col justify-between px-5 pt-14 pb-5 sm:px-10 sm:pt-12 sm:pb-6">
+      {/* Subtle Left-Edge Dark Gradient Scrim for Effortless Contrast Without Hiding Right 60% Cinema */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-y-0 left-0 -z-10 w-[min(600px,95vw)] bg-gradient-to-r from-[#0A0B0D]/88 via-[#0A0B0D]/48 to-transparent"
+      />
+
       {/* Left-Third Minimalist Recon Game Menu */}
-      <div className="pointer-events-auto my-auto w-full max-w-[440px] py-4">
+      <div className="pointer-events-auto my-auto w-full max-w-[440px] py-3">
         <header className="mb-6 space-y-1">
           <h1 className="font-display text-4xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-5xl">
             CRASH COURT

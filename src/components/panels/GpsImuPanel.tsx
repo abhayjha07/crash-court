@@ -51,91 +51,97 @@ export function GpsImuPanel({
   }));
 
   return (
-    <div className="space-y-3.5 text-[#F2F0EA]">
+    <div className="space-y-5 text-[#F2F0EA]">
       <PanelQuestionBanner
         question="Does GPS velocity/position agree with onboard inertial (IMU) readings?"
         baseline="Normal: GPS-IMU gap < 2m & Gyro-Accel delta < 6° · Suspicious: gap > 10m OR gyro delta > 18°."
       />
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
-          <div className="font-mono text-[10px] text-[#7A838E]">GPS–IMU RESIDUAL</div>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="border border-[#141920] bg-[#080A0D] p-3">
+          <div className="font-mono text-[10px] text-[#A6B0BC]">GPS–IMU GAP</div>
           <div
-            className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
+            className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
               residualAlert ? 'text-[#FF4D1A]' : 'text-[#E2B753]'
             }`}
           >
             {activeFrame.gpsImuResidualM.toFixed(2)} m
           </div>
         </div>
-        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
-          <div className="font-mono text-[10px] text-[#7A838E]">IMU VELOCITY</div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#E2B753]">
+        <div className="border border-[#141920] bg-[#080A0D] p-3">
+          <div className="font-mono text-[10px] text-[#A6B0BC]">IMU VELOCITY</div>
+          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#E2B753]">
             {activeFrame.imuVelMs.toFixed(2)} m/s
           </div>
         </div>
-        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
-          <div className="font-mono text-[10px] text-[#7A838E]">GPS VELOCITY</div>
-          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[#5B8FB9]">
+        <div className="border border-[#141920] bg-[#080A0D] p-3">
+          <div className="font-mono text-[10px] text-[#A6B0BC]">GPS VELOCITY</div>
+          <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#6CA6D9]">
             {activeFrame.gpsVelMs.toFixed(2)} m/s
           </div>
         </div>
-        <div className="border border-[#242930] bg-[#0D0F12]/90 p-2.5">
-          <div className="font-mono text-[10px] text-[#7A838E]">EKF POS STATUS</div>
+        <div className="border border-[#141920] bg-[#080A0D] p-3">
+          <div className="font-mono text-[10px] text-[#A6B0BC]">EKF STATUS</div>
           <div
-            className={`mt-0.5 font-mono text-sm font-semibold ${
+            className={`mt-1 font-mono text-sm font-semibold ${
               residualAlert ? 'text-[#FF4D1A]' : 'text-[#3FB950]'
             }`}
           >
-            {residualAlert ? 'INNOVATION HIGH' : 'NOMINAL'}
+            {residualAlert ? 'DIVERGED' : 'NOMINAL'}
           </div>
         </div>
       </div>
 
       {/* GPS-IMU Position Residual Chart */}
-      <div className="hw-grid border border-[#242930] p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-mono text-[11px] font-semibold tracking-wider text-[#F2F0EA] uppercase">
+      <div className="border border-[#141920] bg-[#080A0D] p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2630] pb-2">
+          <h3 className="font-mono text-xs font-semibold tracking-wider text-[#F2F0EA] uppercase">
             GPS–IMU POSITION RESIDUAL (M)
           </h3>
-          <div className="flex items-center gap-3 font-mono text-[10px] text-[#7A838E]">
-            <span className="text-[#FF4D1A]">
-              Threshold: {NOMINAL_RESIDUAL_LIMIT_M.toFixed(1)}m
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-[#E2B753]">
+              <span className="h-0.5 w-3.5 bg-[#E2B753]" />
+              Residual (m)
             </span>
-            <span className="font-semibold tabular-nums text-[#E2B753]">
+            <span className="inline-flex items-center gap-1.5 text-[#FF4D1A]">
+              <span className="h-0.5 w-3.5 border-t border-dashed border-[#FF4D1A]" />
+              Limit {NOMINAL_RESIDUAL_LIMIT_M.toFixed(1)}m
+            </span>
+            <span className="font-semibold tabular-nums text-[#F2F0EA]">
               t = {currentTimeSec.toFixed(1)}s
             </span>
           </div>
         </div>
         <div className="h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+            <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
               <defs>
                 <linearGradient id="residualAmberFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#E2B753" stopOpacity={0.34} />
                   <stop offset="95%" stopColor="#E2B753" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#1C2128" strokeDasharray="3 3" />
+              <CartesianGrid stroke="#1F2630" strokeDasharray="3 3" />
               <XAxis
                 dataKey="t"
                 type="number"
                 domain={[0, 'dataMax']}
-                stroke="#242930"
-                tick={{ fontSize: 10, fill: '#7A838E', fontFamily: 'IBM Plex Mono' }}
+                stroke="#303945"
+                tick={{ fontSize: 11, fill: '#A6B0BC', fontFamily: 'IBM Plex Mono' }}
                 tickFormatter={(v: number) => `${v}s`}
               />
               <YAxis
-                stroke="#242930"
-                tick={{ fontSize: 10, fill: '#7A838E', fontFamily: 'IBM Plex Mono' }}
+                stroke="#303945"
+                width={44}
+                tick={{ fontSize: 11, fill: '#A6B0BC', fontFamily: 'IBM Plex Mono' }}
                 unit="m"
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#0D0F12',
-                  border: '1px solid #242930',
+                  backgroundColor: '#10141A',
+                  border: '1px solid #303945',
                   borderRadius: '2px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontFamily: 'IBM Plex Mono, monospace',
                   color: '#F2F0EA',
                 }}
@@ -179,7 +185,7 @@ export function GpsImuPanel({
                 dataKey="gpsImuResidualM"
                 name="GPS–IMU Residual (m)"
                 stroke="#E2B753"
-                strokeWidth={2}
+                strokeWidth={2.2}
                 fill="url(#residualAmberFill)"
                 isAnimationActive={false}
               />
@@ -189,13 +195,17 @@ export function GpsImuPanel({
       </div>
 
       {/* Gyro vs Accel Attitude Cross-Check */}
-      <div className="hw-grid border border-[#242930] p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-mono text-[11px] font-semibold tracking-wider text-[#F2F0EA] uppercase">
+      <div className="border border-[#141920] bg-[#080A0D] p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2630] pb-2">
+          <h3 className="font-mono text-xs font-semibold tracking-wider text-[#F2F0EA] uppercase">
             GYRO VS ACCEL ATTITUDE CHECK (°)
           </h3>
-          <div className="flex items-center gap-3 font-mono text-[10px]">
-            <span className="text-[#7A838E]">Nominal ≤ 8°</span>
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-[#6CA6D9]">
+              <span className="h-0.5 w-3.5 bg-[#6CA6D9]" />
+              Delta (°)
+            </span>
+            <span className="text-[#3FB950]">Nominal ≤ 8°</span>
             <span
               className={`font-semibold tabular-nums ${
                 gyroAlert ? 'text-[#FF4D1A]' : 'text-[#3FB950]'
@@ -205,35 +215,36 @@ export function GpsImuPanel({
             </span>
           </div>
         </div>
-        <div className="h-44 w-full">
+        <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+            <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
               <defs>
                 <linearGradient id="gyroSteelFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#5B8FB9" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#5B8FB9" stopOpacity={0.02} />
+                  <stop offset="5%" stopColor="#6CA6D9" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="#6CA6D9" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#1C2128" strokeDasharray="3 3" />
+              <CartesianGrid stroke="#1F2630" strokeDasharray="3 3" />
               <XAxis
                 dataKey="t"
                 type="number"
                 domain={[0, 'dataMax']}
-                stroke="#242930"
-                tick={{ fontSize: 10, fill: '#7A838E', fontFamily: 'IBM Plex Mono' }}
+                stroke="#303945"
+                tick={{ fontSize: 11, fill: '#A6B0BC', fontFamily: 'IBM Plex Mono' }}
                 tickFormatter={(v: number) => `${v}s`}
               />
               <YAxis
-                stroke="#242930"
-                tick={{ fontSize: 10, fill: '#7A838E', fontFamily: 'IBM Plex Mono' }}
+                stroke="#303945"
+                width={44}
+                tick={{ fontSize: 11, fill: '#A6B0BC', fontFamily: 'IBM Plex Mono' }}
                 unit="°"
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#0D0F12',
-                  border: '1px solid #242930',
+                  backgroundColor: '#10141A',
+                  border: '1px solid #303945',
                   borderRadius: '2px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontFamily: 'IBM Plex Mono, monospace',
                   color: '#F2F0EA',
                 }}
@@ -277,8 +288,8 @@ export function GpsImuPanel({
                 type="monotone"
                 dataKey="gyroAccelDeltaDeg"
                 name="Gyro vs Accel Delta (°)"
-                stroke="#5B8FB9"
-                strokeWidth={2}
+                stroke="#6CA6D9"
+                strokeWidth={2.2}
                 fill="url(#gyroSteelFill)"
                 isAnimationActive={false}
               />

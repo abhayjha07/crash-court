@@ -125,7 +125,7 @@ export function VerdictModal({
         }
       }}
       onClose={handleCloseSafe}
-      className="relative m-auto w-[min(42rem,calc(100vw-24px))] overflow-hidden border border-[#242930] bg-[#0D0F12]/95 p-6 text-[#F2F0EA] shadow-2xl backdrop-blur-md"
+      className="hw-scroll relative m-auto max-h-[86vh] w-[min(42rem,calc(100vw-24px))] overflow-y-auto border border-[#242930] bg-[#0D0F12]/96 p-5 text-[#F2F0EA] shadow-2xl backdrop-blur-md sm:p-6"
     >
       {/* Hardware Lock Confirmation Overlay */}
       {isLocking && (
@@ -227,7 +227,7 @@ export function VerdictModal({
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#7A838E]">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#D5DBE2]">
                       {cause.summary}
                     </p>
                   </div>
@@ -261,7 +261,7 @@ export function VerdictModal({
               </div>
             </div>
           ) : (
-            <ul className="hw-scroll max-h-44 space-y-2 overflow-y-auto border border-[#242930] bg-[#0A0B0D]/90 p-2.5">
+            <ul className="hw-scroll max-h-40 space-y-2 overflow-y-auto border border-[#242930] bg-[#080A0D] p-3">
               {pinnedClues.map((clue, index) => {
                 const sub = getSubsystemMeta(clue.subsystem);
                 return (
@@ -275,17 +275,17 @@ export function VerdictModal({
                           #{String(index + 1).padStart(2, '0')}
                         </span>
                         <span className="text-xs font-semibold text-[#F2F0EA]">{clue.label}</span>
-                        <span className="border border-[#242930] bg-[#14171C] px-1.5 py-0.5 font-mono text-[10px] text-[#7A838E]">
+                        <span className="border border-[#242930] bg-[#14171C] px-1.5 py-0.5 font-mono text-[10px] text-[#A6B0BC]">
                           {sub.shortName}
                         </span>
                         {clue.timestamp !== undefined && (
-                          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold tabular-nums text-[#5B8FB9]">
+                          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold tabular-nums text-[#6CA6D9]">
                             <Clock className="h-2.5 w-2.5" />
                             {clue.timestamp.toFixed(1)}s
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] leading-relaxed text-[#7A838E]">{clue.summary}</p>
+                      <p className="text-[11px] leading-relaxed text-[#D5DBE2]">{clue.summary}</p>
                     </div>
                     <button
                       type="button"

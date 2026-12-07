@@ -19,9 +19,15 @@ export function CaseBrief({
   onOpenManual,
 }: CaseBriefProps) {
   return (
-    <main className="pointer-events-none relative z-20 flex min-h-screen flex-col justify-between px-5 pt-14 pb-5 sm:px-10 sm:pt-12 sm:pb-6">
+    <main className="pointer-events-none relative z-20 flex min-h-screen flex-col justify-between px-5 pt-12 pb-5 sm:px-10 sm:pt-14 sm:pb-6">
+      {/* Subtle Left-Edge Scrim Keeps Brief Crisp While Keeping Live 3D Smoking Drone Visible */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-y-0 left-0 -z-10 w-[min(680px,98vw)] bg-gradient-to-r from-[#0A0B0D]/85 via-[#0A0B0D]/45 to-transparent"
+      />
+
       {/* Translucent Mission Brief Overlay Floating Over Live 3D Scene */}
-      <article className="pointer-events-auto hw-glass my-auto w-full max-w-xl border border-[#242930] p-6 shadow-2xl sm:p-7">
+      <article className="pointer-events-auto hw-glass hw-scroll my-auto max-h-[calc(100vh-140px)] w-full max-w-xl overflow-y-auto border border-[#242930] p-6 shadow-2xl sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242930] pb-4">
           <div className="flex flex-wrap items-center gap-2">
             <button

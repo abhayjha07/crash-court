@@ -165,9 +165,9 @@ export function FieldManualModal({
       closedby="any"
       aria-labelledby={headingId}
       onClose={onClose}
-      className="m-auto max-h-[calc(100vh-32px)] w-[min(48rem,calc(100vw-24px))] overflow-hidden border border-[#242930] bg-[#0D0F12]/95 p-0 text-[#F2F0EA] shadow-2xl backdrop-blur-md"
+      className="m-auto max-h-[86vh] w-[min(48rem,calc(100vw-24px))] overflow-hidden border border-[#242930] bg-[#0D0F12]/96 p-0 text-[#F2F0EA] shadow-2xl backdrop-blur-md"
     >
-      <div className="flex max-h-[calc(100vh-36px)] flex-col">
+      <div className="flex max-h-[86vh] flex-col">
         <header className="flex items-start justify-between gap-4 border-b border-[#242930] bg-[#0D0F12] px-5 py-4 sm:px-6">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -246,16 +246,16 @@ export function FieldManualModal({
         >
           {activeTab === 'steps' ? (
             <div className="space-y-5">
-              <p className="text-xs leading-relaxed text-[#7A838E] sm:text-sm">
+              <p className="text-xs leading-relaxed text-[#D5DBE2] sm:text-sm">
                 Each Crash Court simulation logs 2 Hz telemetry across 5 onboard subsystems. Follow
                 these four steps to isolate root cause:
               </p>
 
-              <ol className="grid gap-3 sm:grid-cols-2">
+              <ol className="grid gap-3.5 sm:grid-cols-2">
                 {HOW_TO_STEPS.map((item) => (
                   <li
                     key={item.step}
-                    className="border border-[#242930] bg-[#0A0B0D]/90 p-4"
+                    className="border border-[#242930] bg-[#080A0D] p-4"
                   >
                     <div className="flex items-center gap-2">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[#FF4D1A]/60 bg-[#FF4D1A]/15 font-mono text-xs font-bold text-[#FF4D1A]">
@@ -265,26 +265,26 @@ export function FieldManualModal({
                         {item.title}
                       </h2>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#7A838E]">{item.body}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-[#D5DBE2]">{item.body}</p>
                   </li>
                 ))}
               </ol>
 
               <section
                 aria-label="Keyboard Shortcuts"
-                className="border border-[#242930] bg-[#0A0B0D]/90 p-3.5"
+                className="border border-[#242930] bg-[#080A0D] p-3.5"
               >
-                <div className="mb-2 font-mono text-[10px] font-bold tracking-widest text-[#7A838E] uppercase">
+                <div className="mb-2 font-mono text-[10px] font-bold tracking-widest text-[#A6B0BC] uppercase">
                   WORKBENCH HOTKEYS
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {KEYBOARD_SHORTCUTS.map((sc) => (
                     <span
                       key={sc.keys}
-                      className="inline-flex items-center gap-1.5 border border-[#242930] bg-[#14171C] px-2 py-1 font-mono text-[11px]"
+                      className="inline-flex items-center gap-1.5 border border-[#242930] bg-[#141920] px-2.5 py-1 font-mono text-[11px]"
                     >
                       <kbd className="font-semibold text-[#E2B753]">{sc.keys}</kbd>
-                      <span className="text-[#7A838E]">{sc.label}</span>
+                      <span className="text-[#D5DBE2]">{sc.label}</span>
                     </span>
                   ))}
                 </div>
@@ -292,16 +292,16 @@ export function FieldManualModal({
             </div>
           ) : (
             <div className="space-y-4">
-              <p className="text-xs leading-relaxed text-[#7A838E] sm:text-sm">
+              <p className="text-xs leading-relaxed text-[#D5DBE2] sm:text-sm">
                 Cross-reference telemetry anomalies against these four forensic signatures before
                 locking your verdict:
               </p>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 {CAUSE_CHEAT_SHEET.map((cause) => (
                   <article
                     key={cause.id}
-                    className="flex flex-col justify-between border border-[#242930] bg-[#0A0B0D]/90 p-4"
+                    className="flex flex-col justify-between border border-[#242930] bg-[#080A0D] p-4"
                   >
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242930] pb-2">
@@ -315,19 +315,19 @@ export function FieldManualModal({
 
                       <dl className="space-y-2 text-xs">
                         <div>
-                          <dt className="font-mono text-[10px] tracking-wider text-[#7A838E] uppercase">
+                          <dt className="font-mono text-[10px] tracking-wider text-[#A6B0BC] uppercase">
                             What happens
                           </dt>
-                          <dd className="mt-0.5 leading-relaxed text-[#F2F0EA]/85">
+                          <dd className="mt-0.5 leading-relaxed text-[#D5DBE2]">
                             {cause.whatHappens}
                           </dd>
                         </div>
 
                         <div>
-                          <dt className="font-mono text-[10px] tracking-wider text-[#7A838E] uppercase">
+                          <dt className="font-mono text-[10px] tracking-wider text-[#A6B0BC] uppercase">
                             Where to look
                           </dt>
-                          <dd className="mt-0.5 font-mono text-[11px] font-semibold text-[#5B8FB9]">
+                          <dd className="mt-0.5 font-mono text-[11px] font-semibold text-[#6CA6D9]">
                             {cause.whereToLook}
                           </dd>
                         </div>

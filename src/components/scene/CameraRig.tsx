@@ -146,8 +146,8 @@ export function CameraRig({
         clock.getElapsedTime() * 0.11 +
         attractPreviewAngleRef.current +
         cursorSmoothRef.current.x * 0.24;
-      const radius = 3.15;
-      const camY = 1.25 - cursorSmoothRef.current.y * 0.22;
+      const radius = 2.65;
+      const camY = 1.08 - cursorSmoothRef.current.y * 0.22;
 
       const desiredX = Math.sin(angle) * radius;
       const desiredZ = Math.cos(angle) * radius;
@@ -157,11 +157,11 @@ export function CameraRig({
         1 - Math.exp(-4 * dt),
       );
 
-      // Offset camera target slightly to the camera-left so the drone sits cleanly right of the menu
+      // Shift lookAt left of the drone so wreckage fills the right 60% heroically clear of left menu
       attractRightVec.current.set(Math.cos(angle), 0, -Math.sin(angle));
       attractTargetVec.current
-        .set(0, 0.26, 0)
-        .addScaledVector(attractRightVec.current, -0.45);
+        .set(0, 0.24, 0)
+        .addScaledVector(attractRightVec.current, -0.78);
       camera.lookAt(attractTargetVec.current);
 
       if (controls) {

@@ -104,11 +104,11 @@ export default function CrashSceneCanvas({
     >
       <color
         attach="background"
-        args={[sceneMode === 'replay' ? '#0C1219' : '#141920']}
+        args={[sceneMode === 'replay' ? '#0C1219' : '#12161D']}
       />
-      <fog
+      <fogExp2
         attach="fog"
-        args={sceneMode === 'replay' ? ['#121B24', 18, 56] : ['#1F242B', 11, 34]}
+        args={[sceneMode === 'replay' ? '#0E151D' : '#161B22', sceneMode === 'replay' ? 0.036 : 0.068]}
       />
 
       <CrashDiorama

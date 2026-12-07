@@ -114,8 +114,8 @@ function ClueAuditCard({
         )}
       </div>
 
-      <p className="mt-2 text-xs text-[#7A838E]">{clue.summary}</p>
-      <p className="mt-2 border-t border-[#242930] pt-2 text-xs leading-relaxed text-[#F2F0EA]/90">
+      <p className="mt-2 text-xs text-[#D5DBE2]">{clue.summary}</p>
+      <p className="mt-2 border-t border-[#1F2630] pt-2 text-xs leading-relaxed text-[#F2F0EA]">
         {clue.explanation}
       </p>
     </li>
@@ -185,7 +185,7 @@ export function ResultScreen({
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 text-[#F2F0EA] sm:px-6">
-      <article className="space-y-6 border border-[#242930] bg-[#0D0F12] p-6 shadow-2xl sm:p-8">
+      <article className="space-y-6 border border-[#242930] bg-[#0D0F12] p-5 shadow-2xl sm:p-8">
         {/* Report Header + Rank Module */}
         <header className="flex flex-col justify-between gap-6 border-b border-[#242930] pb-6 md:flex-row md:items-center">
           <div className="space-y-2.5">
@@ -221,7 +221,7 @@ export function ResultScreen({
             <h1 className="font-display text-2xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-3xl">
               {caseData.title}
             </h1>
-            <p className="font-mono text-xs text-[#7A838E]">{caseData.location}</p>
+            <p className="font-mono text-xs text-[#A6B0BC]">{caseData.location}</p>
           </div>
 
           <div

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { ComponentId, CrashSitePose } from '../../domain/types';
+import { computeCrashFlickerIntensity } from './crashFlicker';
 
 interface ProceduralDroneProps {
   crashSitePose: CrashSitePose;
@@ -127,20 +128,16 @@ export function ProceduralDrone({
       }
     }
 
-    // Irregular broken-status LED flicker on downed FC board
+    // Irregular broken-status LED flicker synchronized with crash sparks & bounce light
     const led = brokenLedRef.current;
     if (led) {
       const mat = led.material as THREE.MeshStandardMaterial;
       if (isDamagedState) {
-        const windowPhase = elapsed % 3.4;
-        const stutter =
-          windowPhase < 0.12 ||
-          (windowPhase > 0.2 && windowPhase < 0.28) ||
-          (windowPhase > 0.65 && windowPhase < 0.72) ||
-          (windowPhase > 1.85 && windowPhase < 2.02);
-        mat.color.set(stutter ? '#FF4D1A' : '#3A1812');
+        const flicker = computeCrashFlickerIntensity(elapsed);
+        const lit = flicker > 0.35;
+        mat.color.set(lit ? '#FF4D1A' : '#3A1812');
         mat.emissive.set('#FF4D1A');
-        mat.emissiveIntensity = stutter ? 2.1 : 0.05;
+        mat.emissiveIntensity = flicker * 2.4;
       } else {
         mat.color.set('#3FB950');
         mat.emissive.set('#3FB950');
