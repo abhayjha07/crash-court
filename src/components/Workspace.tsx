@@ -311,7 +311,7 @@ export function Workspace({
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#A6B0BC] hover:text-[#F2F0EA]"
           >
             <ArrowLeft className="h-3 w-3" />
-            DESK
+            CASES
           </button>
           <span className="text-[#242930]" aria-hidden="true">/</span>
           <button
@@ -322,7 +322,7 @@ export function Workspace({
             }}
             className="text-[11px] font-semibold text-[#A6B0BC] hover:text-[#F2F0EA]"
           >
-            BRIEF
+            CASE BRIEF
           </button>
           <span className="h-3.5 w-px bg-[#242930]" aria-hidden="true" />
           <span className="font-bold text-[#FF4D1A]">{caseData.code}</span>
@@ -888,7 +888,7 @@ export function Workspace({
               }`}
             >
               <FolderOpen className="h-3.5 w-3.5" />
-              <span>{isDrawerOpen ? 'HIDE' : 'TELEMETRY'}</span>
+              <span>{isDrawerOpen ? 'HIDE TELEMETRY' : 'TELEMETRY'}</span>
             </button>
           </div>
 

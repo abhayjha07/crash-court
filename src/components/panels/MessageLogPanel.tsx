@@ -233,7 +233,7 @@ export function MessageLogPanel({
             {filteredMessages.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-3 py-6 text-center font-sans text-xs text-[#A6B0BC]">
-                  No MAVLink frames match the current filter.
+                  No sample MAVLink messages match. Clear the search and select All to see all messages.
                 </td>
               </tr>
             )}

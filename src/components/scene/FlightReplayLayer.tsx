@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type RefObject } from 'react';
 import { Html, Line } from '@react-three/drei';
 import type { TrajectoryProjection } from '../../domain/replayMath';
 import { buildPostVerdictMarkers, interpolateTelemetryFrame } from '../../domain/replayMath';
@@ -6,6 +6,7 @@ import type { CaseData, ComponentId } from '../../domain/types';
 import { ProceduralDrone, computeDroneRestElevation } from './ProceduralDrone';
 
 interface FlightReplayLayerProps {
+  markerPortal: RefObject<HTMLElement>;
   caseData: CaseData;
   projection: TrajectoryProjection;
   currentTimeSec: number;
@@ -22,6 +23,7 @@ interface FlightReplayLayerProps {
 }
 
 export function FlightReplayLayer({
+  markerPortal,
   caseData,
   projection,
   currentTimeSec,
@@ -232,6 +234,7 @@ export function FlightReplayLayer({
             </mesh>
 
             <Html
+              portal={markerPortal}
               position={[
                 marker.scenePos[0],
                 marker.scenePos[1] + labelOffsetY,
@@ -244,7 +247,7 @@ export function FlightReplayLayer({
                 type="button"
                 onClick={() => onJumpToTime(marker.t)}
                 title={`${marker.label} @ ${marker.t.toFixed(1)}s`}
-                className={`cursor-pointer border px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap backdrop-blur-xs transition-transform hover:scale-105 ${
+                className={`pointer-events-auto cursor-pointer border px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap backdrop-blur-xs transition-transform hover:scale-105 ${
                   marker.tone === 'red'
                     ? 'border-[#EF4444] bg-[#0D0F12]/90 text-[#F2F0EA]'
                     : 'border-[#E2B753] bg-[#0D0F12]/90 text-[#F2F0EA]'

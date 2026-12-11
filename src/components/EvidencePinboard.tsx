@@ -47,7 +47,7 @@ export function EvidencePinboard({
               className="inline-flex items-center gap-1 border border-[#242930] px-2 py-0.5 font-mono text-[10px] text-[#7A838E] hover:border-[#EF4444] hover:text-[#EF4444]"
             >
               <Trash2 className="h-3 w-3" />
-              CLEAR
+              UNPIN ALL
             </button>
           )}
           {onClose && (
@@ -68,8 +68,8 @@ export function EvidencePinboard({
           <div className="border border-dashed border-[#242930] bg-[#0A0B0D]/70 p-5 text-center">
             <p className="font-mono text-xs font-semibold text-[#F2F0EA] uppercase">NO CLUES LOGGED</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#7A838E]">
-              Inspect hardware subsystems in the 3D scene and pin abnormal black-box anomalies before
-              filing your verdict.
+              Open Telemetry, choose a panel, and select Pin Evidence on a clue that supports your cause.
+              Use its timestamp to inspect the signal before submitting a verdict.
             </p>
           </div>
         ) : (

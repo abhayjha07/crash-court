@@ -125,7 +125,7 @@ export function VerdictModal({
         }
       }}
       onClose={handleCloseSafe}
-      className="hw-scroll relative m-auto max-h-[86vh] w-[min(42rem,calc(100vw-24px))] overflow-y-auto border border-[#242930] bg-[#0D0F12]/96 p-5 text-[#F2F0EA] shadow-2xl backdrop-blur-md sm:p-6"
+      className="pointer-events-auto hw-scroll relative m-auto max-h-[86vh] w-[min(42rem,calc(100vw-24px))] overflow-y-auto border border-[#242930] bg-[#0D0F12]/96 p-5 text-[#F2F0EA] shadow-2xl backdrop-blur-md sm:p-6"
     >
       {/* Hardware Lock Confirmation Overlay */}
       {isLocking && (
@@ -148,14 +148,14 @@ export function VerdictModal({
                 {caseData.code}
               </span>
               <span className="font-mono text-[10px] font-semibold tracking-widest text-[#7A838E] uppercase">
-                BLACK-BOX CAUSE DETERMINATION
+                SYNTHETIC CASE · CHOOSE A CAUSE
               </span>
             </div>
             <h1
               id={headingId}
               className="mt-2 font-display text-xl font-bold tracking-tight text-[#F2F0EA] uppercase"
             >
-              FILE OFFICIAL VERDICT
+              SUBMIT CASE VERDICT
             </h1>
           </div>
 
@@ -313,7 +313,7 @@ export function VerdictModal({
             onClick={handleCloseSafe}
             className="border border-[#242930] bg-[#0A0B0D] px-4 py-2 font-mono text-xs font-semibold text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA] disabled:opacity-45"
           >
-            CANCEL
+            RETURN TO EVIDENCE
           </button>
           <button
             type="submit"
@@ -321,7 +321,7 @@ export function VerdictModal({
             className="inline-flex items-center gap-2 border border-[#FF4D1A] bg-[#FF4D1A] px-5 py-2 font-mono text-xs font-bold tracking-wider text-[#0A0B0D] uppercase transition-colors hover:bg-[#ff6538] disabled:cursor-not-allowed disabled:border-[#242930] disabled:bg-[#14171C] disabled:text-[#7A838E]/50"
           >
             <FileCheck2 className="h-4 w-4" />
-            CONFIRM &amp; FILE VERDICT
+            SUBMIT &amp; VIEW DEBRIEF
           </button>
         </div>
       </form>

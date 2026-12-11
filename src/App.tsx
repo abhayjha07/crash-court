@@ -69,13 +69,8 @@ export function App() {
   );
   const [progressByCase, setProgressByCase] = useState<ProgressMap>(() => loadCaseProgress());
   const [onboarding, setOnboarding] = useState<OnboardingState>(() => loadOnboardingState());
-  const [isManualOpen, setIsManualOpen] = useState<boolean>(
-    () => initialRoute.screen.kind === 'desk' && !loadOnboardingState().hasSeenManual,
-  );
+  const [isManualOpen, setIsManualOpen] = useState(false);
   const [manualTab, setManualTab] = useState<'steps' | 'causes'>('steps');
-  const autoOpenedManualRef = useRef(
-    initialRoute.screen.kind === 'desk' && !loadOnboardingState().hasSeenManual,
-  );
   const resetDuringManualSessionRef = useRef(false);
 
   const [pinnedByCase, setPinnedByCase] = useState<Record<string, ReadonlySet<string>>>({});
@@ -140,14 +135,6 @@ export function App() {
     initialTimeSec: 0,
     enableSpaceShortcut: screen.kind === 'workspace',
   });
-
-  useEffect(() => {
-    if (screen.kind === 'desk' && !onboarding.hasSeenManual && !autoOpenedManualRef.current) {
-      autoOpenedManualRef.current = true;
-      setManualTab('steps');
-      setIsManualOpen(true);
-    }
-  }, [screen.kind, onboarding.hasSeenManual]);
 
   const handleOpenManual = useCallback((initialTab: 'steps' | 'causes' = 'steps') => {
     resetDuringManualSessionRef.current = false;

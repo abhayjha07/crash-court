@@ -32,6 +32,7 @@ export function CopyCaseLinkButton({
   compact = false,
 }: CopyCaseLinkButtonProps) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   useEffect(() => {
     if (!copied) {
@@ -43,6 +44,7 @@ export function CopyCaseLinkButton({
 
   const handleCopy = async () => {
     playSwitchClick();
+    setCopyFailed(false);
     const shareUrl = buildCaseShareUrl(seed, difficulty);
     let ok = false;
     try {
@@ -72,34 +74,41 @@ export function CopyCaseLinkButton({
 
     if (ok) {
       setCopied(true);
+    } else {
+      setCopyFailed(true);
     }
   };
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        void handleCopy();
-      }}
-      className={`inline-flex shrink-0 items-center gap-1.5 border transition-colors ${
-        compact ? 'px-2 py-0.5 text-[10px]' : 'px-3 py-1.5 text-xs'
-      } font-mono font-medium ${
-        copied
-          ? 'border-[#3FB950]/70 bg-[#3FB950]/15 text-[#3FB950]'
-          : 'border-[#242930] bg-[#0D0F12]/90 text-[#F2F0EA] hover:border-[#E2B753] hover:text-[#E2B753]'
-      }`}
-    >
-      {copied ? (
-        <>
-          <Check className="h-3 w-3 text-[#3FB950]" />
-          <span>COPIED</span>
-        </>
-      ) : (
-        <>
-          <Link2 className="h-3 w-3 text-[#7A838E]" />
-          <span>{label}</span>
-        </>
-      )}
-    </button>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          void handleCopy();
+        }}
+        className={`inline-flex shrink-0 items-center gap-1.5 border transition-colors ${
+          compact ? 'px-2 py-0.5 text-[10px]' : 'px-3 py-1.5 text-xs'
+        } font-mono font-medium ${
+          copied
+            ? 'border-[#3FB950]/70 bg-[#3FB950]/15 text-[#3FB950]'
+            : 'border-[#242930] bg-[#0D0F12]/90 text-[#F2F0EA] hover:border-[#E2B753] hover:text-[#E2B753]'
+        }`}
+      >
+        {copied ? (
+          <>
+            <Check className="h-3 w-3 text-[#3FB950]" />
+            <span>COPIED</span>
+          </>
+        ) : (
+          <>
+            <Link2 className="h-3 w-3 text-[#7A838E]" />
+            <span>{label}</span>
+          </>
+        )}
+      </button>
+      <span role="status" className="text-xs text-[#E2B753]">
+        {copyFailed ? 'Case link could not be copied. Open the sample brief and copy its URL from the address bar.' : copied ? 'Case link copied.' : ''}
+      </span>
+    </span>
   );
 }
