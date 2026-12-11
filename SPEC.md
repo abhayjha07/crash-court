@@ -9,7 +9,7 @@
 **Crash Court** is a pure client-side, zero-backend 3D drone crash investigation game styled as an NTSB / avionics forensic workbench. Players examine multi-sensor flight telemetry, inspect drone hardware subsystems, correlate anomalies across five synchronized evidence panels, pin primary evidence to a case board, and file a root-cause verdict.
 
 ### Core Constraints
-- **Zero Backend:** 100% static client-side SPA deployable to GitHub Pages or Netlify. No database, no accounts, no multiplayer, no network calls at runtime.
+- **Zero Backend:** 100% static client-side SPA deployable to GitHub Pages or Netlify. No database, accounts, or multiplayer. Google Fonts supplies optional web fonts; case generation and scoring run locally.
 - **No Physics Engine:** Flight paths, attitudes, vibration spectra, and faults are generated deterministically by pure mathematical builders (`src/domain/telemetryBuilder.ts`).
 - **Strict Decoupling:** All domain types, telemetry generators, verification helpers, and scoring logic live in `src/domain/` with zero React or DOM dependencies.
 - **Strict TypeScript:** `"strict": true`, `"noUncheckedIndexedAccess": true`, zero `any` types.
@@ -19,7 +19,7 @@
 
 ## 2. Unified Domain Schema (`src/domain/types.ts`)
 
-The domain model is pre-designed so Steps 2–6 require zero schema rewrites:
+Core data types:
 
 - `CauseId`: `'gps_spoofing' | 'command_injection' | 'mechanical_fault' | 'sensor_attack'`
 - `ComponentId`: `'propellers' | 'gps_module' | 'flight_controller' | 'telemetry_radio' | 'battery'`
@@ -58,30 +58,7 @@ The domain model is pre-designed so Steps 2–6 require zero schema rewrites:
 
 ---
 
-## 4. 6-Step Implementation Roadmap — v1.0 Complete
-
-1. **Step 1 (Complete) — Core Architecture, Schema, Handcrafted Cases & 2D Forensic Workbench**
-   - Vite + React + TypeScript + Tailwind CSS + Recharts + Lucide React + Vitest.
-   - `SPEC.md` and `AGENT_RULES.md`.
-   - `src/domain/types.ts` and deterministic `src/domain/telemetryBuilder.ts` (2 Hz, `0.5s` step).
-   - Handcrafted dossiers (`CC-01: Ghost Drift`, `CC-02: Rogue Override`, `CC-03: Blade Shear`) in `src/data/handcraftedCases.ts`.
-   - Case Desk, Case Brief, and 3-column Investigation Workspace (Subsystem selector, 5 Evidence Panels with `1–5` shortcuts, Flight Time Scrubber, Evidence Pinboard).
-2. **Step 2 (Complete) — Verdict Submission, Scoring & Mitigation Guide**
-   - Accessible `<dialog>` Verdict modal + anti-gaming 100-point rubric (`src/domain/scoring.ts`).
-   - NTSB-style post-verdict forensic report, defensive mitigations, and safe `localStorage` persistence (`src/lib/progressStorage.ts`).
-3. **Step 3 (Complete) — 3D Crash Scene Diorama (`@react-three/fiber` + `@react-three/drei`)**
-   - Procedural low-poly 3D crash site diorama and clickable quadcopter subsystems synced to 2D panels, X-Ray frame cutaway (`X`), smooth camera rig (`R`), lazy chunking, and 2D WebGL fallback.
-4. **Step 4 (Complete) — 3D "Reconstruct Flight" Replay Mode**
-   - Dual 3D flight paths (`truePos` IMU vs `gpsPos` reported), 60 fps `requestAnimationFrame` attitude playback synced to 2D charts, Follow camera, and post-verdict 3D markers strictly gated behind verdict submission.
-5. **Step 5 (Complete) — Seeded PRNG Procedural Case Generator**
-   - Deterministic Mulberry32 generator (`src/domain/caseGenerator.ts`) with `?seed=...&diff=...` shareable URLs, `Easy`/`Medium`/`Hard` red herrings, and mathematical non-ambiguity thresholds (`src/domain/forensicThresholds.ts`).
-6. **Step 6 (Complete) — 4th Cause (`sensor_attack`), Documentation & Static Deployment**
-   - Added `sensor_attack` (MEMS gyro aliasing) across `CC-04: Phantom Roll`, procedural generator, 2D panels, and 3D replay markers.
-   - Added relative Vite base (`base: './'`), `netlify.toml`, GitHub Pages CI/CD workflow (`.github/workflows/deploy.yml`), and production `README.md`.
-
----
-
-## 5. Finalized UI, Audio & Onboarding Layer (Live Black-Box Recon Terminal)
+## 4. Implemented UI, Audio & Onboarding Layer (Live Black-Box Recon Terminal)
 
 - **3D Scene Architecture & Lazy Loading (`src/components/scene/`, `vite.config.ts`)**:
   - `CrashSceneCanvas.tsx` is strictly loaded via `React.lazy()` so `dist/index.html` contains **zero** `vendor-3d` `<link rel="modulepreload">` tags and paints immediately over `AnimatedTopoRadar2D.tsx` while the Three.js bundle streams asynchronously.

@@ -39,7 +39,7 @@ export function CaseBrief({
               className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D]/80 px-2.5 py-1 font-mono text-[11px] font-medium text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
             >
               <ArrowLeft className="h-3 w-3" />
-              DESK
+              CHOOSE CASE
             </button>
 
             <span className="border border-[#FF4D1A]/60 bg-[#FF4D1A]/15 px-2 py-0.5 font-mono text-xs font-bold text-[#FF4D1A]">
@@ -56,7 +56,7 @@ export function CaseBrief({
                 <CopyCaseLinkButton
                   seed={caseData.seed}
                   difficulty={caseData.difficulty}
-                  label="COPY LINK"
+                  label="COPY CASE LINK"
                   compact
                 />
               </>
@@ -67,6 +67,8 @@ export function CaseBrief({
         <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-3xl">
           {caseData.title.replace(/^Case\s*\d+\s*:\s*/i, '')}
         </h1>
+
+        <p className="mt-2 text-xs text-[#E2B753]">SYNTHETIC SAMPLE CASE · Fictional site, date, statement, and telemetry.</p>
 
         {/* Monospace Metadata Strip */}
         <dl className="mt-4 grid grid-cols-2 gap-px border border-[#242930] bg-[#242930] font-mono text-[11px] sm:grid-cols-3">
@@ -93,7 +95,7 @@ export function CaseBrief({
         {/* Operator Statement */}
         <blockquote className="mt-4 border-l-2 border-[#E2B753] bg-[#0A0B0D]/75 px-3.5 py-3 text-xs leading-relaxed text-[#F2F0EA]/85">
           <div className="mb-1 font-mono text-[9px] tracking-widest text-[#E2B753] uppercase">
-            WITNESS / OPERATOR LOG
+            FICTIONAL OPERATOR STATEMENT
           </div>
           &ldquo;{caseData.ownerStatement}&rdquo;
         </blockquote>
@@ -111,7 +113,7 @@ export function CaseBrief({
             }}
             className="inline-flex items-center gap-2 border border-[#FF4D1A] bg-[#FF4D1A] px-5 py-2.5 font-mono text-xs font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
           >
-            DEPLOY TO CRASH SITE
+            START INVESTIGATION
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>

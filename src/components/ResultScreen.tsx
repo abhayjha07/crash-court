@@ -194,7 +194,7 @@ export function ResultScreen({
                 {caseData.code}
               </span>
               <span className="font-mono text-[11px] font-semibold tracking-widest text-[#7A838E] uppercase">
-                FINAL FORENSIC INVESTIGATION REPORT
+                SYNTHETIC CASE DEBRIEF
               </span>
               <span
                 className={`border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
@@ -211,7 +211,7 @@ export function ResultScreen({
                   <CopyCaseLinkButton
                     seed={caseData.seed}
                     difficulty={caseData.difficulty}
-                    label="COPY LINK"
+                    label="COPY CASE LINK"
                     compact
                   />
                 </>
@@ -239,7 +239,21 @@ export function ResultScreen({
           </div>
         </header>
 
-        {/* Verdict vs Official Root Cause */}
+        <section aria-label="How to read your score" className="space-y-2 border border-[#242930] bg-[#0A0B0D] p-4 text-sm leading-relaxed text-[#D5DBE2]">
+          <h2 className="font-semibold text-[#F2F0EA]">How to read this debrief</h2>
+          <p>Your selected cause and pinned clue IDs were compared with this synthetic
+            case’s predefined answer key. The score measures your investigation choices;
+            it is not a probability, automated diagnosis, or finding about a real aircraft.</p>
+          <p>Root cause: 50 points for a match. Evidence recall: up to 35 points for
+            the share of primary clues pinned, rounded to a whole point. Noise discipline:
+            15 points if at least one primary clue is pinned, minus 7 per red herring
+            and 4 per other benign clue, with a minimum of zero.</p>
+          <p>A case is closed when the cause matches and the total is at least 60/100.
+            Review confirmed, missed, and irrelevant clues below to improve your next attempt.
+            The replay visualizes generated telemetry; it does not simulate flight physics.</p>
+        </section>
+
+        {/* Verdict vs Scenario Answer */}
         <dl className="grid grid-cols-1 gap-px border border-[#242930] bg-[#242930] sm:grid-cols-2 lg:grid-cols-4">
           <div className="bg-[#0A0B0D] p-3.5">
             <dt className="font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
@@ -255,7 +269,7 @@ export function ResultScreen({
           </div>
           <div className="bg-[#0A0B0D] p-3.5">
             <dt className="font-mono text-[10px] tracking-widest text-[#7A838E] uppercase">
-              OFFICIAL ROOT CAUSE
+              SCENARIO ANSWER
             </dt>
             <dd className="mt-1 text-sm font-semibold text-[#F2F0EA]">{trueCauseMeta.label}</dd>
           </div>
@@ -336,7 +350,7 @@ export function ResultScreen({
                 UNLOCKED 3D FLIGHT RECONSTRUCTION
               </h2>
               <p className="mt-0.5 text-xs text-[#7A838E]">
-                True IMU vs reported GPS paths with onset, anomaly peak, and impact markers.
+                Compare the simulated true path (TRUE IMU) with reported GPS. Jump to onset, peak, or impact to see how the signals diverge.
               </p>
             </div>
             <button
@@ -580,7 +594,7 @@ export function ResultScreen({
             className="flex items-center gap-2 font-display text-sm font-bold tracking-wider text-[#F2F0EA] uppercase"
           >
             <ShieldCheck className="h-4 w-4 text-[#3FB950]" />
-            How to prevent this
+            Defensive concepts to explore
           </h2>
           <ol className="mt-3 divide-y divide-[#242930] border-t border-[#242930]">
             {caseData.mitigations.map((step, index) => (

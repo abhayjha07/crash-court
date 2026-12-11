@@ -28,13 +28,13 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
     id: 'easy',
     short: 'E',
     label: 'Easy',
-    description: 'Clear primary fault signatures with zero misleading noise.',
+    description: 'Clear fault signatures with no deliberate red herrings.',
   },
   {
     id: 'medium',
     short: 'M',
     label: 'Med',
-    description: 'Adds realistic flight background noise (gusts, voltage sag).',
+    description: 'Adds simulated background noise such as gusts and voltage sag.',
   },
   {
     id: 'hard',
@@ -107,8 +107,17 @@ export function CaseDesk({
             CRASH COURT
           </h1>
           <p className="font-mono text-[11px] tracking-widest text-[#7A838E] uppercase">
-            UAV FORENSIC RECONSTRUCTION · SYNTHETIC SIM
+            DRONE CRASH INVESTIGATION SIMULATOR
           </p>
+          <p className="pt-3 text-sm leading-relaxed text-[#D5DBE2]">
+            Investigate a fictional drone crash: compare flight telemetry, pin clues,
+            and choose a cause to receive a scored case debrief.
+          </p>
+          <p className="pt-2 text-xs leading-relaxed text-[#A6B0BC]">
+            No uploads, account, or real flight logs needed. Choose Ghost Drift to start
+            with guidance, or generate a sample case using a seed and difficulty.
+          </p>
+          <h2 className="pt-3 font-mono text-xs font-semibold text-[#E2B753]">CHOOSE A SYNTHETIC CASE</h2>
         </header>
 
         {/* Clean Hairline-Separated Case List */}
@@ -206,7 +215,7 @@ export function CaseDesk({
               <span className="flex items-baseline gap-2.5 font-mono">
                 <span className="text-xs font-semibold tabular-nums text-[#7A838E]">05</span>
                 <span className="font-display text-sm font-semibold tracking-wide text-[#F2F0EA]">
-                  PROCEDURAL CASE
+                  GENERATE SAMPLE CASE
                 </span>
                 <span className="text-[10px] font-medium text-[#E2B753]">· SEEDED</span>
               </span>
@@ -243,19 +252,20 @@ export function CaseDesk({
                               : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
                           }`}
                         >
-                          {opt.short}
+                          {opt.label}
                         </button>
                       );
                     })}
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <label htmlFor={seedFieldId} className="sr-only">
-                      Case Seed ({MIN_SEED} to {MAX_SEED})
+                    <label htmlFor={seedFieldId} className="text-[10px] text-[#A6B0BC]">
+                      Seed
                     </label>
                     <input
                       id={seedFieldId}
                       type="number"
+                      required
                       min={MIN_SEED}
                       max={MAX_SEED}
                       value={seedInput}
@@ -276,21 +286,21 @@ export function CaseDesk({
                 </div>
 
                 <p className="font-sans text-[11px] text-[#7A838E]">
-                  {selectedDiffMeta.description}
+                  {selectedDiffMeta.description} Seed: {MIN_SEED}–{MAX_SEED}; reuse it with the same difficulty to repeat a case.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                   <CopyCaseLinkButton
                     seed={parsedSeed}
                     difficulty={difficulty}
-                    label="COPY LINK"
+                    label="COPY CASE LINK"
                     compact
                   />
                   <button
                     type="submit"
                     className="inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
                   >
-                    LAUNCH GEN-{parsedSeed}-{selectedDiffMeta.short}
+                    OPEN SAMPLE BRIEF
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
