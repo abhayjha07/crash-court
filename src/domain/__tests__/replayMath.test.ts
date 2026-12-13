@@ -100,3 +100,7 @@ describe('replayMath — Interpolation, Projection, and Post-Verdict Markers', (
     }
   });
 });
+
+it.each([NaN, Infinity, -Infinity])('rejects invalid replay time %s before projection', t => {
+  expect(() => interpolateTelemetryFrame(HANDCRAFTED_CASES[0]!.frames, t)).toThrow(RangeError);
+});

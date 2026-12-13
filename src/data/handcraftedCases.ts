@@ -191,8 +191,8 @@ const case01: CaseData = {
       t: 19.5,
       severity: 'critical',
       subsystem: 'gps_module',
-      title: 'GPS vs IMU Residual > 12 m',
-      detail: 'Position residual crosses 12 m safety threshold and climbs past 30 m.',
+      title: 'Position gap exceeds 10 m',
+      detail: 'The first sample above the case threshold measures 10.85 m.',
     },
     {
       id: 'cc01-e5',
@@ -218,7 +218,7 @@ const case01: CaseData = {
       subsystem: 'gps_module',
       timestamp: 19.5,
       label: 'GPS-IMU Residual Divergence',
-      summary: 'GPS-vs-IMU residual spikes past 12 m at 19.5 s (peaking > 40 m) while IMU velocity stays smooth.',
+      summary: 'The GPS position is 10.85 m from the reference track at 19.5 s. The gap reaches 36.26 m while IMU velocity stays smooth.',
       isPrimaryEvidence: true,
       isRedHerring: false,
       explanation:
@@ -230,7 +230,7 @@ const case01: CaseData = {
       subsystem: 'gps_module',
       timestamp: 22.0,
       label: 'Baro vs GPS Altitude Split',
-      summary: 'GPS altitude climbs +9 m to 27 m while barometric altitude drops toward the shed roof.',
+      summary: 'At 22 s, GPS reads 23.74 m and the barometer reads 14.94 m. GPS reaches 27 m by impact.',
       isPrimaryEvidence: true,
       isRedHerring: false,
       explanation:
@@ -726,7 +726,7 @@ const case03: CaseData = {
       subsystem: 'propellers',
       timestamp: 12.0,
       label: '145 Hz / 290 Hz Harmonic Spike',
-      summary: 'Vibration FFT peaks sharply at 145 Hz (1x motor RPM, ~1.4 g) with a 290 Hz second harmonic.',
+      summary: 'Vibration FFT peaks sharply at 145 Hz (1x motor RPM, 1.45 g) with a 290 Hz second harmonic.',
       isPrimaryEvidence: true,
       isRedHerring: false,
       explanation:
@@ -948,7 +948,7 @@ const case04: CaseData = {
       severity: 'info',
       subsystem: 'gps_module',
       title: 'Minor Wall Multipath Ripple',
-      detail: 'GPS–IMU residual ticks briefly to 0.7 m near courtyard wall and clears.',
+      detail: 'GPS–IMU residual ticks briefly to 0.46 m near courtyard wall and clears.',
     },
     {
       id: 'cc04-e3',
@@ -964,7 +964,7 @@ const case04: CaseData = {
       severity: 'critical',
       subsystem: 'flight_controller',
       title: 'Opposing-Pair Counter-Steering Flip',
-      detail: 'Autopilot drives M1/M4 to ~91% and M2/M3 to ~25%, rolling a healthy airframe.',
+      detail: 'M1/M4 reach about 71% while M2/M3 fall to about 45%.',
     },
     {
       id: 'cc04-e5',
@@ -990,7 +990,7 @@ const case04: CaseData = {
       subsystem: 'flight_controller',
       timestamp: 15.0,
       label: 'Aliased 16 Hz Control-Band Spike',
-      summary: 'Spectrum spikes at 16 Hz (1.23 g) inside the 8–28 Hz control band while the 115–180 Hz motor RPM band stays flat (< 0.2 g).',
+      summary: 'Spectrum spikes at 16 Hz (1.27 g) inside the 8–28 Hz control band while the 115–180 Hz motor RPM band stays flat (< 0.2 g).',
       isPrimaryEvidence: true,
       isRedHerring: false,
       explanation:
@@ -1014,7 +1014,7 @@ const case04: CaseData = {
       subsystem: 'flight_controller',
       timestamp: 16.5,
       label: 'Opposing-Pair Counter-Steering Roll Flip',
-      summary: 'Healthy opposing motor pairs drive asymmetrically (M1/M4 ~91%, M2/M3 ~25%) as FC reacts to phantom roll.',
+      summary: 'At 16.5 s the motor pairs split to roughly 71% and 45%. By 19.5 s they reach roughly 91% and 25%.',
       isPrimaryEvidence: true,
       isRedHerring: false,
       explanation:
@@ -1026,7 +1026,7 @@ const case04: CaseData = {
       subsystem: 'gps_module',
       timestamp: 10.0,
       label: 'Transient Courtyard Multipath (< 0.8 m)',
-      summary: 'Brief 0.7 m GPS–IMU ripple near courtyard walls clears cleanly before fault onset.',
+      summary: 'Brief 0.46 m GPS–IMU ripple near courtyard walls clears cleanly before fault onset.',
       isPrimaryEvidence: false,
       isRedHerring: true,
       explanation:
