@@ -6,13 +6,13 @@ export interface CameraFocusPreset {
 }
 
 export const OVERVIEW_CAMERA_PRESET: CameraFocusPreset = {
-  position: [2.25, 1.7, 2.45],
+  position: [1.64, 1.38, 1.84],
   target: [0, 0.2, 0],
 };
 
 export const SUBSYSTEM_CAMERA_PRESETS: Record<ComponentId, CameraFocusPreset> = {
   propellers: {
-    position: [1.5, 1.15, 1.5],
+    position: [1.0, 0.91, 1.06],
     target: [0.34, 0.24, 0.34],
   },
   gps_module: {

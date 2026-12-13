@@ -155,8 +155,7 @@ export function FlightReplayLayer({
         shadowsEnabled={shadowsEnabled}
         overridePosition={droneRenderPos}
         overrideRotationDeg={activeRotDeg}
-        rotorsSpinning={!isImpacted}
-        scale={1.25}
+        replayTime={currentTimeSec}
         showInspectionPulse={false}
         isDamagedState={isImpacted}
         onSelectSubsystem={onSelectSubsystem}
