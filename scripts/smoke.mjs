@@ -88,6 +88,13 @@ try {
     await page.waitForFunction(() => document.querySelector('input[type=range]').valueAsNumber > 0.05);
     await click(/pause flight/i);
     await click(/^pin evidence/i);
+    assert.equal(await slider.inputValue(), '19.5');
+    if (width === 1440) {
+      await slider.press('Home');
+      await click(/seek to GPS/i);
+      assert.equal(await slider.inputValue(), '19.5');
+      await page.getByRole('tabpanel').getByText('10.85 m', {exact:true}).waitFor();
+    }
     await click(/^file verdict/i);
     await page.getByText('GPS Spoofing', { exact: true }).first().click();
     if (width === 390)

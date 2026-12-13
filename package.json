@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
-    "lint": "oxlint --deny-warnings src scripts vite.config.ts"
+    "lint": "oxlint --deny-warnings src scripts vite.config.ts",
+    "smoke:webgl": "node scripts/webgl.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

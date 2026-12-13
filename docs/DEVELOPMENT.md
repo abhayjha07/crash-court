@@ -36,3 +36,11 @@ Handcrafted case fixtures live in `src/data/handcraftedCases.ts`; seeded cases a
 After building, run `npm run smoke` with Google Chrome installed. The script starts a local preview and opens an isolated browser with reduced motion and WebGL disabled. It exercises the schematic fallback, seed reload, evidence tabs, playback, verdict, failed save, persistence and retry. For visual checks, also use a WebGL browser and compare the two tracks in Ghost Drift at 19.5 s and at impact.
 
 Frames normally arrive every 0.5 s. The recorder connects samples linearly, with shortest-arc interpolation for angles. The position gap is the Euclidean distance between synthetic reference and GPS positions at each sample. Between samples the displayed gap interpolates those recorded distances. There is no inertial estimator. The spectrum uses synthetic peaks and a background floor for the whole case. It is independent of the current playhead and is not an FFT of the 2 Hz trace. Camera framing, ground clearance and wreckage pose are visual approximations. The thresholds are puzzle rules.
+
+## Scoring rationale
+
+The 50/35/15 split is a game design choice. A correct hypothesis earns half the score. Coverage carries most of the other half to reward independent observations, with the fraction of primary clues rounded to whole points after scaling. Relevance contributes the remaining 15 only after a primary match. Following an intentional decoy costs 7 points, more than attaching a routine observation (4). Relevance cannot go below zero. The 60-point closure threshold keeps an unsupported guess and even a fully evidenced wrong cause below the line.
+
+This is a forgiving learning exercise. One good observation can close a case alongside the correct hypothesis. Pinning everything can also pass, but cannot earn full credit in the supplied scenarios. The weights and ranks have no empirical calibration.
+
+Run `npm run lint` for Oxlint checks. After building, `npm run smoke` checks Chrome fallback mode. Use `BROWSER=firefox npm run smoke` or `BROWSER=webkit npm run smoke` after installing the matching browser with `npx playwright-core install firefox webkit`. Use `npm run smoke:webgl` on a Chrome host with WebGL 2 for the live rendering path. Blade rotation is driven by playback time for reproducible illustrations, independent of motor command values.
