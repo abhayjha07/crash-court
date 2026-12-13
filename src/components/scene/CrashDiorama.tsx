@@ -287,14 +287,14 @@ export function CrashDiorama({
       <SkyDome sceneMode={sceneMode} />
 
       {/* High-Contrast Dusk Key Light + Cool Steel-Blue Edge Rim + Low Flat Fill */}
-      <ambientLight intensity={isReplay ? 0.28 : 0.16} color={isReplay ? '#8EA4BA' : '#9AA4B2'} />
+      <ambientLight intensity={isReplay ? 0.5 : 0.64} color={isReplay ? '#8EA4BA' : '#9AA4B2'} />
       <hemisphereLight
-        args={[isReplay ? '#4A78A8' : '#3C4654', '#080A0D', isReplay ? 0.34 : 0.2]}
+        args={[isReplay ? '#4A78A8' : '#9bcaff', '#302a28', isReplay ? 0.55 : 0.78]}
       />
       <directionalLight
         position={isReplay ? [7, 8, 6] : [8.5, 4.2, 5.5]}
         intensity={isReplay ? 1.7 : 2.7}
-        color={isReplay ? '#DCE8F5' : '#FF8C4A'}
+        color={isReplay ? '#DCE8F5' : '#ffb683'}
         castShadow={shadowsEnabled}
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
@@ -309,8 +309,8 @@ export function CrashDiorama({
       <directionalLight
         ref={rimLightRef}
         position={[-6.8, 3.0, -5.8]}
-        intensity={sceneMode === 'attract' ? 1.55 : 1.3}
-        color={sceneMode === 'attract' ? targetRimColor : '#4A78A8'}
+        intensity={sceneMode === 'attract' ? 2.15 : 1.9}
+        color={sceneMode === 'attract' ? targetRimColor : '#72bafa'}
       />
 
       {/* Slate-Obsidian Procedural Topographic Terrain + Wireframe Contours */}

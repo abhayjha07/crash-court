@@ -85,7 +85,7 @@ export default function CrashSceneCanvas({
       <div ref={setMarkerHost} className="pointer-events-none absolute inset-0 z-10" />
       {markerPortal && (
         <Canvas
-          shadows={shadowsEnabled}
+          shadows={shadowsEnabled ? 'percentage' : false}
           dpr={shadowsEnabled ? [1, 1.5] : 1}
           camera={{
             position: OVERVIEW_CAMERA_PRESET.position,

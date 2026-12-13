@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
 export type PlaybackSpeed = 0.5 | 1 | 2;
 
@@ -21,11 +21,9 @@ export function useFlightPlayback({
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
 
-  const rafIdRef = useRef<number | null>(null);
-  const lastTimestampRef = useRef<number | null>(null);
-
   const seek = useCallback(
     (t: number) => {
+      if (!Number.isFinite(t)) return;
       setIsPlaying(false);
       setCurrentTimeSec(Math.min(durationSec, Math.max(0, t)));
     },
@@ -42,51 +40,37 @@ export function useFlightPlayback({
       setIsPlaying(false);
       return;
     }
-    if (currentTimeSec >= durationSec - 0.02) {
+    if (currentTimeSec >= durationSec) {
       setCurrentTimeSec(0);
     }
     setIsPlaying(true);
   }, [isPlaying, currentTimeSec, durationSec]);
 
+  const readTime = useEffectEvent(() => currentTimeSec);
   useEffect(() => {
-    if (!isPlaying) {
-      if (rafIdRef.current !== null) {
-        window.cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-      lastTimestampRef.current = null;
-      return;
-    }
-
-    const tick = (nowMs: number) => {
-      const prevMs = lastTimestampRef.current;
-      lastTimestampRef.current = nowMs;
-
-      if (prevMs !== null) {
-        const dtSec = Math.min((nowMs - prevMs) / 1000, 0.1);
-        setCurrentTimeSec((prevTime) => {
-          const nextTime = prevTime + dtSec * speed;
-          if (nextTime >= durationSec) {
-            setIsPlaying(false);
-            return durationSec;
-          }
-          return nextTime;
-        });
-      }
-
-      rafIdRef.current = window.requestAnimationFrame(tick);
+    if (!isPlaying) return;
+    const startTime = readTime();
+    const startedAt = performance.now();
+    let request: number;
+    const tick = (timestamp: number) => {
+      const elapsed = Math.max(0, timestamp - startedAt) / 1000;
+      const next = Math.min(durationSec, startTime + elapsed * speed);
+      setCurrentTimeSec(next);
+      if (next >= durationSec) setIsPlaying(false);
+      else request = window.requestAnimationFrame(tick);
     };
-
-    rafIdRef.current = window.requestAnimationFrame(tick);
+    const pauseWhenHidden = () => {
+      if (document.hidden) setIsPlaying(false);
+    };
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+    request = window.requestAnimationFrame(tick);
     return () => {
-      if (rafIdRef.current !== null) {
-        window.cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-      lastTimestampRef.current = null;
+      window.cancelAnimationFrame(request);
+      document.removeEventListener('visibilitychange', pauseWhenHidden);
     };
   }, [isPlaying, speed, durationSec]);
 
+  const toggleFromKeyboard = useEffectEvent(togglePlay);
   useEffect(() => {
     if (!enableSpaceShortcut) {
       return;
@@ -121,12 +105,12 @@ export function useFlightPlayback({
       }
 
       event.preventDefault();
-      togglePlay();
+      toggleFromKeyboard();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [enableSpaceShortcut, togglePlay]);
+  }, [enableSpaceShortcut]);
 
   return {
     currentTimeSec,

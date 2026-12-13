@@ -3,7 +3,7 @@ import { isProceduralCaseId } from '../domain/caseGenerator';
 import type { CaseData } from '../domain/types';
 import { playSwitchClick } from '../lib/soundFx';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
-import { SignalScopeCanvas } from './SignalScopeCanvas';
+import { LogPreview } from './FlightRecorder';
 
 interface CaseBriefProps {
   caseData: CaseData;
@@ -121,7 +121,7 @@ export function CaseBrief({
 
       {/* Bottom Edge Bar */}
       <footer className="pointer-events-auto flex flex-wrap items-end justify-between gap-3">
-        <SignalScopeCanvas active={false} />
+        <LogPreview data={caseData} />
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#7A838E]">
           <button

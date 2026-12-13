@@ -35,7 +35,13 @@ export function CameraRig({
   onYawChange,
 }: CameraRigProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  // Keep both paths visible as the telemetry drawer narrows the canvas.
+  useEffect(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    camera.zoom = mode === 'replay' ? Math.min(1, aspect / 1.55) : 1;
+    camera.updateProjectionMatrix();
+  }, [camera, mode, size.width, size.height]);
 
   const isLerpingRef = useRef(false);
   const isDraggingRef = useRef(false);
@@ -50,6 +56,14 @@ export function CameraRig({
   const attractPreviewAngleRef = useRef(0);
   const attractTargetVec = useRef(new THREE.Vector3());
   const attractRightVec = useRef(new THREE.Vector3());
+  const reducedMotion = useRef(false);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => { reducedMotion.current = media.matches; };
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const lastReportedYawRef = useRef(-999);
 
   if (followPosition) {
@@ -142,26 +156,26 @@ export function CameraRig({
       attractPreviewAngleRef.current +=
         (targetPreviewAngle - attractPreviewAngleRef.current) * smoothAlpha;
 
-      const angle =
+      const angle = reducedMotion.current ? 0.45 :
         clock.getElapsedTime() * 0.11 +
         attractPreviewAngleRef.current +
         cursorSmoothRef.current.x * 0.24;
-      const radius = 2.65;
-      const camY = 1.08 - cursorSmoothRef.current.y * 0.22;
+      const radius = (size.width / size.height) < 1 ? 3.5 : 2.35;
+      const camY = reducedMotion.current ? 1.35 : 1.35 - cursorSmoothRef.current.y * 0.22;
 
       const desiredX = Math.sin(angle) * radius;
       const desiredZ = Math.cos(angle) * radius;
 
       camera.position.lerp(
         desiredPosRef.current.set(desiredX, camY, desiredZ),
-        1 - Math.exp(-4 * dt),
+        reducedMotion.current ? 1 : 1 - Math.exp(-4 * dt),
       );
 
       // Shift lookAt left of the drone so wreckage fills the right 60% heroically clear of left menu
       attractRightVec.current.set(Math.cos(angle), 0, -Math.sin(angle));
       attractTargetVec.current
         .set(0, 0.24, 0)
-        .addScaledVector(attractRightVec.current, -0.78);
+        .addScaledVector(attractRightVec.current, -Math.min(0.85, (size.width / size.height) * 0.5));
       camera.lookAt(attractTargetVec.current);
 
       if (controls) {
@@ -176,7 +190,7 @@ export function CameraRig({
     }
 
     if (isLerpingRef.current) {
-      const alpha = 1 - Math.exp(-7 * dt);
+      const alpha = reducedMotion.current ? 1 : 1 - Math.exp(-7 * dt);
       camera.position.lerp(desiredPosRef.current, alpha);
       controls.target.lerp(desiredTargetRef.current, alpha);
       controls.update();

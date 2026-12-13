@@ -85,15 +85,7 @@ export function App() {
   // Recon HUD Optics & Audio State
   const [audioEnabled, setAudioEnabled] = useState<boolean>(() => isAudioEnabled());
   const [scanlinesEnabled, setScanlinesEnabled] = useState(true);
-  const [elapsedSec, setElapsedSec] = useState(0);
   const yawDegRef = useRef<number>(0);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   // Persistent Live 3D Scene & Workspace Inspection State
   const [workspaceSceneMode, setWorkspaceSceneMode] = useState<'wreckage' | 'replay'>('wreckage');
@@ -332,7 +324,9 @@ export function App() {
       {/* Persistent Living 3D / 2D Recon Scene Across Home, Brief, and Workspace */}
       {showPersistentBackdrop && (
         <>
-          <div className="fixed inset-0 z-0">
+          <div className={`fixed inset-0 z-0 ${
+            screen.kind === 'workspace' && isDrawerOpen ? 'lg:right-[508px] lg:bottom-[150px]' : ''
+          }`}>
             <SceneContainer
               caseData={backdropCase}
               sceneMode={screen.kind === 'workspace' ? workspaceSceneMode : 'attract'}
@@ -370,7 +364,6 @@ export function App() {
 
           <ReconHudOverlay
             yawDegRef={yawDegRef}
-            elapsedSec={elapsedSec}
             audioEnabled={audioEnabled}
             onToggleAudio={handleToggleAudio}
             scanlinesEnabled={scanlinesEnabled}
@@ -455,7 +448,6 @@ export function App() {
           pinnedClueIds={activePins}
           postVerdictReview={postVerdictReview}
           dismissedGuidedWalkthrough={onboarding.dismissedGuidedWalkthrough}
-          elapsedSec={elapsedSec}
           audioEnabled={audioEnabled}
           onToggleAudio={handleToggleAudio}
           scanlinesEnabled={scanlinesEnabled}

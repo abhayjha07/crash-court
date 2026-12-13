@@ -4,7 +4,6 @@ import { playSwitchClick } from '../lib/soundFx';
 
 interface ReconHudOverlayProps {
   yawDegRef: RefObject<number>;
-  elapsedSec: number;
   audioEnabled: boolean;
   onToggleAudio: () => void;
   scanlinesEnabled: boolean;
@@ -32,7 +31,6 @@ const CYCLE_WIDTH_PX = 360 * PX_PER_DEG;
 
 export function ReconHudOverlay({
   yawDegRef,
-  elapsedSec,
   audioEnabled,
   onToggleAudio,
   scanlinesEnabled,
@@ -66,8 +64,6 @@ export function ReconHudOverlay({
     return () => window.cancelAnimationFrame(rafId);
   }, [yawDegRef]);
 
-  const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
-  const secs = String(elapsedSec % 60).padStart(2, '0');
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
@@ -132,10 +128,7 @@ export function ReconHudOverlay({
         <div className="pointer-events-auto absolute top-2 right-3 flex items-center gap-1.5 border border-[#242930] bg-[#0D0F12]/80 px-2.5 py-1 font-mono text-[10px] text-[#7A838E] backdrop-blur-md">
           <span className="inline-flex items-center gap-1.5 text-[#F2F0EA]">
             <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse bg-[#FF4D1A]" />
-            <span>REC</span>
-            <span className="tabular-nums text-[#7A838E]">
-              00:{mins}:{secs}
-            </span>
+            <span>SIM</span>
           </span>
 
           <span className="h-3 w-px bg-[#242930]" aria-hidden="true" />

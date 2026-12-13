@@ -1,4 +1,5 @@
-import { useId, useMemo, useState } from 'react';
+import { FlightRecorder } from './FlightRecorder';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -6,8 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Dices,
-  Pause,
-  Play,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -28,7 +27,7 @@ import {
 import { getCauseMeta, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
 import type { CaseData, ClueDefinition, ComponentId, VerdictResult } from '../domain/types';
 import { playSwitchClick } from '../lib/soundFx';
-import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
+import { useFlightPlayback } from '../lib/useFlightPlayback';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { SceneContainer } from './scene/SceneContainer';
 
@@ -138,7 +137,6 @@ export function ResultScreen({
 
   const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId>('flight_controller');
   const [focusSeq, setFocusSeq] = useState(0);
-  const replaySliderId = useId();
 
   const maxDurationSec = caseData.flightDurationSec;
   const {
@@ -166,8 +164,6 @@ export function ResultScreen({
   }, [caseData]);
 
   const inspectedSet = useMemo(() => new Set<ComponentId>([selectedSubsystem]), [selectedSubsystem]);
-  const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
-  const isAtEnd = currentTimeSec >= maxDurationSec - 0.02;
 
   const rankStyles =
     result.rank === 'S' || result.rank === 'A' || result.rank === 'B'
@@ -350,7 +346,7 @@ export function ResultScreen({
                 UNLOCKED 3D FLIGHT RECONSTRUCTION
               </h2>
               <p className="mt-0.5 text-xs text-[#7A838E]">
-                Compare the simulated true path (TRUE IMU) with reported GPS. Jump to onset, peak, or impact to see how the signals diverge.
+                Compare the simulated true path (REFERENCE) with reported GPS. Jump to onset, peak, or impact to see how the signals diverge.
               </p>
             </div>
             <button
@@ -385,81 +381,8 @@ export function ResultScreen({
           />
 
           <div className="film-strip-bar space-y-3 border border-[#242930] p-3.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSwitchClick();
-                    togglePlay();
-                  }}
-                  aria-label={isPlaying ? 'Pause flight replay' : isAtEnd ? 'Replay flight' : 'Play flight replay'}
-                  className="inline-flex h-8 items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A]/15 px-2.5 font-mono text-xs font-semibold text-[#FF4D1A] hover:bg-[#FF4D1A]/25"
-                >
-                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  <span>{isPlaying ? 'PAUSE' : isAtEnd ? 'REPLAY' : 'PLAY'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSwitchClick();
-                    reset();
-                  }}
-                  aria-label="Reset replay to 0.0s"
-                  className="inline-flex h-8 w-8 items-center justify-center border border-[#242930] bg-[#0D0F12] text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <div className="flex min-w-[160px] flex-1 flex-col gap-1">
-                <label htmlFor={replaySliderId} className="sr-only">
-                  Post-verdict flight replay scrubber
-                </label>
-                <input
-                  id={replaySliderId}
-                  type="range"
-                  min={0}
-                  max={maxDurationSec}
-                  step={0.05}
-                  value={currentTimeSec}
-                  onChange={(e) => seek(Number(e.target.value))}
-                  className="w-full"
-                />
-                <div className="relative h-1 w-full bg-[#1C2128]">
-                  <div
-                    className="absolute top-0 h-1 w-1.5 -translate-x-1/2 bg-[#E2B753]"
-                    style={{ left: `${onsetPct}%` }}
-                    title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
-                  />
-                  <div
-                    className="absolute top-0 right-0 h-1 w-1.5 bg-[#EF4444]"
-                    title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1">
-                {PLAYBACK_SPEEDS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      playSwitchClick();
-                      setSpeed(s);
-                    }}
-                    aria-pressed={speed === s}
-                    className={`border px-2 py-1 font-mono text-[11px] tabular-nums ${
-                      speed === s
-                        ? 'border-[#FF4D1A] bg-[#FF4D1A]/20 text-[#FF4D1A]'
-                        : 'border-[#242930] bg-[#0D0F12] text-[#7A838E] hover:text-[#F2F0EA]'
-                    }`}
-                  >
-                    {s}x
-                  </button>
-                ))}
-              </div>
-            </div>
+            <FlightRecorder data={caseData} frame={liveFrame} playing={isPlaying} speed={speed}
+              review toggle={togglePlay} reset={reset} seek={seek} changeSpeed={setSpeed} />
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#242930] pt-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">

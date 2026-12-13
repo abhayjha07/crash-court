@@ -43,7 +43,7 @@ export function FlightReplayLayer({
     [caseData.frames, currentTimeSec],
   );
 
-  const isImpacted = currentTimeSec >= caseData.impactSec - 0.02;
+  const isImpacted = currentTimeSec >= caseData.impactSec;
   const activeRotDeg = isImpacted ? caseData.crashSitePose.rotationDeg : interpFrame.attitudeDeg;
   const minClearanceY = computeDroneRestElevation(activeRotDeg);
 
@@ -192,6 +192,8 @@ export function FlightReplayLayer({
 
       {/* Post-Verdict Anomaly Markers (STRICTLY HIDDEN BEFORE VERDICT) */}
       {verdictMarkers.map((marker, idx) => {
+        if (marker.kind === 'peak' && marker.t === caseData.impactSec) return null;
+        const combined = marker.kind === 'impact' && verdictMarkers.some(m => m.kind === 'peak' && m.t === marker.t);
         const colorHex = marker.tone === 'red' ? '#EF4444' : '#FF4D1A';
         const tagPrefix =
           marker.kind === 'onset'
@@ -253,7 +255,7 @@ export function FlightReplayLayer({
                     : 'border-[#E2B753] bg-[#0D0F12]/90 text-[#F2F0EA]'
                 }`}
               >
-                {tagPrefix} · {marker.t.toFixed(1)}s
+                {combined ? 'PEAK / IMPACT' : tagPrefix} · {marker.t.toFixed(1)}s
               </button>
             </Html>
           </group>

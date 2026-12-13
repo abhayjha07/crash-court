@@ -44,17 +44,11 @@ export function GpsImuPanel({
   const residualAlert = activeFrame.gpsImuResidualM >= NOMINAL_RESIDUAL_LIMIT_M;
   const gyroAlert = activeFrame.gyroAccelDeltaDeg >= SENSOR_PRIMARY_GYRO_DELTA_DEG;
 
-  const chartData = frames.map((f) => ({
-    t: f.t,
-    gpsImuResidualM: f.gpsImuResidualM,
-    gyroAccelDeltaDeg: f.gyroAccelDeltaDeg,
-  }));
-
   return (
     <div className="space-y-5 text-[#F2F0EA]">
       <PanelQuestionBanner
         question="Does GPS velocity/position agree with onboard inertial (IMU) readings?"
-        baseline="Normal: GPS-IMU gap < 2m & Gyro-Accel delta < 6° · Suspicious: gap > 10m OR gyro delta > 18°."
+        baseline={`Position gap compares GPS to the reference track. Flag at ${NOMINAL_RESIDUAL_LIMIT_M} m. Gyro delta is nominal through 8°, flagged at ${SENSOR_PRIMARY_GYRO_DELTA_DEG}°.`}
       />
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -81,7 +75,7 @@ export function GpsImuPanel({
           </div>
         </div>
         <div className="border border-[#141920] bg-[#080A0D] p-3">
-          <div className="font-mono text-[10px] text-[#A6B0BC]">EKF STATUS</div>
+          <div className="font-mono text-[10px] text-[#A6B0BC]">GAP STATUS</div>
           <div
             className={`mt-1 font-mono text-sm font-semibold ${
               residualAlert ? 'text-[#FF4D1A]' : 'text-[#3FB950]'
@@ -114,7 +108,7 @@ export function GpsImuPanel({
         </div>
         <div className="h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
+            <AreaChart data={frames} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
               <defs>
                 <linearGradient id="residualAmberFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#E2B753" stopOpacity={0.34} />
@@ -155,7 +149,7 @@ export function GpsImuPanel({
                   value: `Limit (${NOMINAL_RESIDUAL_LIMIT_M}m)`,
                   fill: '#FF4D1A',
                   fontSize: 10,
-                  position: 'insideTopLeft',
+                  position: 'insideBottomLeft',
                 }}
               />
               {postVerdictReview && (
@@ -181,7 +175,7 @@ export function GpsImuPanel({
                 strokeDasharray="3 3"
               />
               <Area
-                type="monotone"
+                type="linear"
                 dataKey="gpsImuResidualM"
                 name="GPS–IMU Residual (m)"
                 stroke="#E2B753"
@@ -217,7 +211,7 @@ export function GpsImuPanel({
         </div>
         <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
+            <AreaChart data={frames} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
               <defs>
                 <linearGradient id="gyroSteelFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#6CA6D9" stopOpacity={0.35} />
@@ -285,7 +279,7 @@ export function GpsImuPanel({
                 strokeDasharray="3 3"
               />
               <Area
-                type="monotone"
+                type="linear"
                 dataKey="gyroAccelDeltaDeg"
                 name="Gyro vs Accel Delta (°)"
                 stroke="#6CA6D9"

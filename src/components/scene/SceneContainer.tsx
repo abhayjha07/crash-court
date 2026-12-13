@@ -1,7 +1,5 @@
+import { ViewBoundary } from '../ViewBoundary';
 import {
-  Component,
-  type ErrorInfo,
-  type ReactNode,
   Suspense,
   lazy,
   useCallback,
@@ -41,38 +39,6 @@ const CrashSceneCanvas = lazy(() => import('./CrashSceneCanvas'));
 
 export type SceneViewMode = 'attract' | 'wreckage' | 'replay';
 export type SceneQualityMode = 'high' | 'low';
-
-interface SceneErrorBoundaryProps {
-  onError: () => void;
-  fallback: ReactNode;
-  children: ReactNode;
-}
-
-interface SceneErrorBoundaryState {
-  hasError: boolean;
-}
-
-class SceneErrorBoundary extends Component<
-  SceneErrorBoundaryProps,
-  SceneErrorBoundaryState
-> {
-  state: SceneErrorBoundaryState = { hasError: false };
-
-  static getDerivedStateFromError(): SceneErrorBoundaryState {
-    return { hasError: true };
-  }
-
-  componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    this.props.onError();
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return this.props.fallback;
-    }
-    return this.props.children;
-  }
-}
 
 interface SubsystemSchematic2DProps {
   crashSitePose: CrashSitePose;
@@ -470,6 +436,9 @@ function ReplaySchematic2D({
 
           {/* Post-Verdict Markers */}
           {markers.map((m) => {
+            const sameImpact = markers.some(other => other.kind === 'impact' && other.t === m.t);
+            if (m.kind === 'peak' && sameImpact) return null;
+            const combined = m.kind === 'impact' && markers.some(other => other.kind === 'peak' && other.t === m.t);
             const frameAtM = interpolateTelemetryFrame(caseData.frames, m.t);
             const mx = px(frameAtM.truePos[0]);
             const my = py(frameAtM.truePos[1]);
@@ -489,7 +458,7 @@ function ReplaySchematic2D({
                   fontFamily="IBM Plex Mono, monospace"
                   fontWeight="600"
                 >
-                  {m.kind.toUpperCase()} {m.t.toFixed(1)}s
+                  {combined ? 'PEAK / IMPACT' : m.kind.toUpperCase()} {m.t.toFixed(1)}s
                 </text>
               </g>
             );
@@ -824,7 +793,7 @@ export function SceneContainer({
       {show2D ? (
         fallbackNode
       ) : (
-        <SceneErrorBoundary
+        <ViewBoundary
           onError={() => setRenderError(true)}
           fallback={fallbackNode}
         >
@@ -869,7 +838,7 @@ export function SceneContainer({
                     <span className="flex items-center gap-3">
                       <span className="inline-flex items-center gap-1.5 text-[#E2B753]">
                         <span className="h-2 w-2 bg-[#E2B753]" />
-                        TRUE IMU
+                        REFERENCE
                       </span>
                       {showGpsTrack && (
                         <span
@@ -905,7 +874,7 @@ export function SceneContainer({
               </div>
             </>
           )}
-        </SceneErrorBoundary>
+        </ViewBoundary>
       )}
     </div>
   );
