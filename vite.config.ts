@@ -16,11 +16,7 @@ export default defineConfig({
               test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
               priority: 30,
             },
-            {
-              name: 'vendor-charts',
-              test: /node_modules[\\/](recharts|d3-|victory-vendor)/,
-              priority: 20,
-            },
+            // Let Rolldown isolate chart-only code from helpers also imported by Three.
             {
               name: 'vendor-3d',
               test: /node_modules[\\/](three|@react-three|three-stdlib)[\\/]/,
