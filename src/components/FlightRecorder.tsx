@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import type { CaseData, TelemetryFrame } from '../domain/types';
+import type { CaseData, ClueDefinition, TelemetryFrame } from '../domain/types';
 import { PLAYBACK_SPEEDS, type PlaybackSpeed } from '../lib/useFlightPlayback';
 
 const AltitudeTrace = memo(function AltitudeTrace({ data }: { data: CaseData }) {
@@ -52,6 +52,7 @@ export function LogPreview({ data }: { data: CaseData }) {
 interface RecorderProps {
   data: CaseData;
   frame: TelemetryFrame;
+  observations?: readonly ClueDefinition[];
   playing: boolean;
   speed: PlaybackSpeed;
   review: boolean;
@@ -64,6 +65,7 @@ interface RecorderProps {
 export function FlightRecorder({
   data,
   frame,
+  observations = [],
   playing,
   speed,
   review,
@@ -88,6 +90,16 @@ export function FlightRecorder({
       </div>
       <div className="relative my-1 h-10 bg-[#080c10]">
         <AltitudeTrace data={data} />
+        {observations.map((clue) =>
+          clue.timestamp === undefined ? null : (
+            <span
+              key={clue.id}
+              aria-hidden
+              className="absolute inset-y-0 border-l border-dashed border-[#83dba6]"
+              style={{ left: `${(100 * clue.timestamp) / duration}%` }}
+            />
+          ),
+        )}
         {review && (
           <span
             className="absolute inset-y-0 border-l border-dashed border-[#ff7042]"
@@ -121,7 +133,28 @@ export function FlightRecorder({
         <button aria-label="Reset flight to zero" onClick={reset}>
           <RotateCcw size={14} />
         </button>
-        <span className="mr-auto hidden text-[#aebac7] sm:inline">DRAG TO SEEK</span>
+        {observations.length ? (
+          <div
+            className="hidden min-w-0 items-center gap-1 overflow-x-auto lg:flex"
+            aria-label="Pinned observations"
+          >
+            {observations.map((clue) =>
+              clue.timestamp === undefined ? null : (
+                <button
+                  key={clue.id}
+                  title={clue.label}
+                  aria-label={`Seek to ${clue.label} at ${clue.timestamp}s`}
+                  className="shrink-0 text-[#83dba6]"
+                  onClick={() => seek(clue.timestamp!)}
+                >
+                  {clue.timestamp.toFixed(1)}s
+                </button>
+              ),
+            )}
+          </div>
+        ) : (
+          <span className="mr-auto hidden text-[#aebac7] sm:inline">DRAG TO SEEK</span>
+        )}
         <div className="ml-auto flex gap-1">
           {PLAYBACK_SPEEDS.map((rate) => (
             <button key={rate} aria-pressed={speed === rate} onClick={() => changeSpeed(rate)}>

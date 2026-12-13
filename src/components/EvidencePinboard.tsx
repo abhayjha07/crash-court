@@ -29,7 +29,7 @@ export function EvidencePinboard({
         <div className="flex items-center gap-2">
           <Briefcase className="h-4 w-4 text-[#FF4D1A]" />
           <h2 className="font-mono text-xs font-semibold tracking-wider text-[#F2F0EA] uppercase">
-            EVIDENCE BAG
+            PINNED OBSERVATIONS
           </h2>
           <span className="border border-[#E2B753]/50 bg-[#E2B753]/15 px-1.5 py-0.2 font-mono text-[11px] font-semibold tabular-nums text-[#E2B753]">
             {pinnedClues.length}
@@ -142,7 +142,7 @@ export function EvidencePinboard({
 
       <div className="space-y-2.5 border-t border-[#242930] bg-[#0D0F12]/95 px-4 py-3">
         <p className="font-mono text-[10px] tracking-wider text-[#7A838E] uppercase">
-          2–4 key clues ideal · Avoid pinning benign noise
+          Select a timestamp to compare readings
         </p>
         {onFileVerdict && (
           <button

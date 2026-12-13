@@ -32,7 +32,6 @@ interface VibrationPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -46,7 +45,6 @@ export function VibrationPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: VibrationPanelProps) {
   let peakBin = spectrum[0];
@@ -307,7 +305,6 @@ export function VibrationPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
-        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

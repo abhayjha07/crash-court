@@ -145,28 +145,6 @@
   }
 }
 
-/* Flying clue pulse indicator toward Evidence Bag */
-@keyframes fly-to-bag {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  65% {
-    opacity: 0.95;
-    transform: translate3d(calc(var(--fly-x, -320px) * 0.72), calc(var(--fly-y, 220px) * 0.55), 0)
-      scale(0.92);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--fly-x, -420px), var(--fly-y, 300px), 0) scale(0.42);
-  }
-}
-
-.animate-fly-to-bag {
-  animation: fly-to-bag 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-/* Hardware verdict lock confirmation flash */
 @keyframes lock-confirm {
   0% {
     opacity: 0;
@@ -187,7 +165,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fly-to-bag,
   .animate-lock-confirm {
     animation: none !important;
   }

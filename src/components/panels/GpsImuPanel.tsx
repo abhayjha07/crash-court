@@ -24,7 +24,6 @@ interface GpsImuPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -38,7 +37,6 @@ export function GpsImuPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: GpsImuPanelProps) {
   const residualAlert = activeFrame.gpsImuResidualM >= NOMINAL_RESIDUAL_LIMIT_M;
@@ -296,7 +294,6 @@ export function GpsImuPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
-        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

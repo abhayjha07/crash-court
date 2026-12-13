@@ -24,7 +24,6 @@ interface FlightPathPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -39,7 +38,6 @@ export function FlightPathPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: FlightPathPanelProps) {
   let minX = 0;
@@ -383,7 +381,6 @@ export function FlightPathPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
-        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

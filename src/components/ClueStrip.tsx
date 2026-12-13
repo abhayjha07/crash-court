@@ -7,7 +7,6 @@ interface ClueStripProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime?: (t: number) => void;
 }
 
@@ -15,7 +14,6 @@ export function ClueStrip({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: ClueStripProps) {
   if (clues.length === 0) {
@@ -91,9 +89,8 @@ export function ClueStrip({
               ) : (
                 <button
                   type="button"
-                  onClick={(e) => {
+                  onClick={() => {
                     playPinSnap();
-                    onPinTrigger?.(clue, e.currentTarget.getBoundingClientRect());
                     onTogglePin(clue.id);
                   }}
                   aria-pressed={false}

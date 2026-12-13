@@ -11,7 +11,6 @@ interface MessageLogPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -21,7 +20,6 @@ export function MessageLogPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: MessageLogPanelProps) {
   const [query, setQuery] = useState('');
@@ -212,9 +210,8 @@ export function MessageLogPanel({
                       ) : (
                         <button
                           type="button"
-                          onClick={(e) => {
+                          onClick={() => {
                             playPinSnap();
-                            onPinTrigger?.(matchedClue, e.currentTarget.getBoundingClientRect());
                             onTogglePin(matchedClue.id);
                           }}
                           className="group inline-flex items-center gap-1 border border-[#FF4D1A] bg-[#FF4D1A]/18 px-2 py-0.5 font-mono text-[10px] font-bold text-[#F2F0EA] hover:bg-[#FF4D1A] hover:text-[#0A0B0D]"
@@ -245,7 +242,6 @@ export function MessageLogPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
-        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

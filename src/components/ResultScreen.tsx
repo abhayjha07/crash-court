@@ -19,6 +19,9 @@ import {
   projectTrajectoryToScene,
 } from '../domain/replayMath';
 import {
+  EXTRA_BENIGN_PENALTY,
+  RED_HERRING_PENALTY,
+  SOLVE_SCORE_THRESHOLD,
   MAX_CAUSE_POINTS,
   MAX_PRECISION_POINTS,
   MAX_RECALL_POINTS,
@@ -236,17 +239,22 @@ export function ResultScreen({
         </header>
 
         <section aria-label="How to read your score" className="space-y-2 border border-[#242930] bg-[#0A0B0D] p-4 text-sm leading-relaxed text-[#D5DBE2]">
-          <h2 className="font-semibold text-[#F2F0EA]">How to read this debrief</h2>
-          <p>Your selected cause and pinned clue IDs were compared with this synthetic
-            case’s predefined answer key. The score measures your investigation choices;
-            it is not a probability, automated diagnosis, or finding about a real aircraft.</p>
-          <p>Root cause: 50 points for a match. Evidence recall: up to 35 points for
-            the share of primary clues pinned, rounded to a whole point. Noise discipline:
-            15 points if at least one primary clue is pinned, minus 7 per red herring
-            and 4 per other benign clue, with a minimum of zero.</p>
-          <p>A case is closed when the cause matches and the total is at least 60/100.
-            Review confirmed, missed, and irrelevant clues below to improve your next attempt.
-            The replay visualizes generated telemetry; it does not simulate flight physics.</p>
+          <h2 className="font-semibold text-[#F2F0EA]">How your verdict scored</h2>
+          <p>
+            {result.causeCorrect ? 'Cause matched' : 'Cause missed'} · {result.points.cause}/{MAX_CAUSE_POINTS} points.
+            You pinned {result.matchedPrimaryClues.length} of {result.matchedPrimaryClues.length + result.missedPrimaryClues.length} primary
+            observations for {result.points.recall}/{MAX_RECALL_POINTS} coverage points.
+          </p>
+          <p>
+            {result.matchedPrimaryClues.length === 0 ? 'Relevance requires a primary observation.' : (
+              <>Relevance starts at {MAX_PRECISION_POINTS}. Deductions include {result.flaggedRedHerrings.length} misleading
+              clues × {RED_HERRING_PENALTY} and {result.extraBenignClues.length} routine clues × {EXTRA_BENIGN_PENALTY}.
+              The minimum is zero.</>
+            )}
+          </p>
+          <p>A correct cause and {SOLVE_SCORE_THRESHOLD} points close the case. This score compares your choices
+            with a synthetic answer key. It measures neither diagnostic confidence nor real-world proficiency.</p>
+          <p className="text-xs text-[#abb6c2]">Replay follows synthetic samples. Flight dynamics and collision forces are not modeled.</p>
         </section>
 
         {/* Verdict vs Scenario Answer */}
