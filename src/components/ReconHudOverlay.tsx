@@ -1,9 +1,9 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type Ref, useImperativeHandle, useRef } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { playSwitchClick } from '../lib/soundFx';
 
 interface ReconHudOverlayProps {
-  yawDegRef: RefObject<number>;
+  headingRef: Ref<(degrees: number) => void>;
   audioEnabled: boolean;
   onToggleAudio: () => void;
   scanlinesEnabled: boolean;
@@ -30,7 +30,7 @@ const PX_PER_DEG = 2.4;
 const CYCLE_WIDTH_PX = 360 * PX_PER_DEG;
 
 export function ReconHudOverlay({
-  yawDegRef,
+  headingRef,
   audioEnabled,
   onToggleAudio,
   scanlinesEnabled,
@@ -40,30 +40,14 @@ export function ReconHudOverlay({
   const tapeTrackRef = useRef<HTMLDivElement | null>(null);
   const hdgReadoutRef = useRef<HTMLSpanElement | null>(null);
 
-  // Zero-re-render 60fps compass tape tracking yawDegRef directly on DOM
-  useEffect(() => {
-    let rafId = 0;
-    const syncTape = () => {
-      const deg = ((yawDegRef.current % 360) + 360) % 360;
-      const track = tapeTrackRef.current;
-      if (track) {
-        const shiftPx = -deg * PX_PER_DEG;
-        track.style.transform = `translate3d(${shiftPx.toFixed(1)}px, 0, 0)`;
-      }
-      const labelEl = hdgReadoutRef.current;
-      if (labelEl) {
-        const rounded = Math.round(deg) % 360;
-        const formatted = String(rounded).padStart(3, '0');
-        if (labelEl.textContent !== formatted) {
-          labelEl.textContent = formatted;
-        }
-      }
-      rafId = window.requestAnimationFrame(syncTape);
-    };
-    rafId = window.requestAnimationFrame(syncTape);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [yawDegRef]);
-
+  // Update only when the camera reports a new heading.
+  useImperativeHandle(headingRef, () => (degrees: number) => {
+    const deg = ((degrees % 360) + 360) % 360;
+    const track = tapeTrackRef.current;
+    if (track) track.style.transform = `translate3d(${(-deg * PX_PER_DEG).toFixed(1)}px, 0, 0)`;
+    const label = hdgReadoutRef.current;
+    if (label) label.textContent = String(Math.round(deg) % 360).padStart(3, '0');
+  }, []);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">

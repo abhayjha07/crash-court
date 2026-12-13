@@ -85,7 +85,7 @@ export function App() {
   // Recon HUD Optics & Audio State
   const [audioEnabled, setAudioEnabled] = useState<boolean>(() => isAudioEnabled());
   const [scanlinesEnabled, setScanlinesEnabled] = useState(true);
-  const yawDegRef = useRef<number>(0);
+  const headingRef = useRef<((degrees: number) => void) | null>(null);
 
   // Persistent Live 3D Scene & Workspace Inspection State
   const [workspaceSceneMode, setWorkspaceSceneMode] = useState<'wreckage' | 'replay'>('wreckage');
@@ -314,7 +314,7 @@ export function App() {
   }, []);
 
   const handleYawChange = useCallback((yawDeg: number) => {
-    yawDegRef.current = yawDeg;
+    headingRef.current?.(yawDeg);
   }, []);
 
   const postVerdictReview =
@@ -360,7 +360,7 @@ export function App() {
           </div>
 
           <ReconHudOverlay
-            yawDegRef={yawDegRef}
+            headingRef={headingRef}
             audioEnabled={audioEnabled}
             onToggleAudio={handleToggleAudio}
             scanlinesEnabled={scanlinesEnabled}
