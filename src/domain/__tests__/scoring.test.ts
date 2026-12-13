@@ -4,7 +4,7 @@ import { evaluateVerdict, getInvestigatorRank, isVerdictSolved } from '../scorin
 import type { CaseData } from '../types';
 
 describe('Scoring Engine — evaluateVerdict', () => {
-  it('awards 100/100 Rank S for perfect verdicts across all 3 handcrafted cases', () => {
+  it('awards 100/100 Rank S for perfect verdicts across all handcrafted cases', () => {
     for (const c of HANDCRAFTED_CASES) {
       const primaryIds = c.clues.filter((clue) => clue.isPrimaryEvidence).map((clue) => clue.id);
       const result = evaluateVerdict(c, {
@@ -178,4 +178,18 @@ describe('Scoring Engine — evaluateVerdict', () => {
     expect(getInvestigatorRank(39).rank).toBe('F');
     expect(getInvestigatorRank(0).rank).toBe('F');
   });
+});
+
+it('requires support even with a correct hypothesis across every fixture and pin subset', () => {
+  for (const c of HANDCRAFTED_CASES) {
+    for (let mask = 0; mask < 2 ** c.clues.length; mask++) {
+      const pins = c.clues.filter((_, i) => mask & (1 << i));
+      const result = evaluateVerdict(c, { selectedCause: c.trueCause, pinnedClueIds: pins.map(p => p.id) });
+      const supported = pins.some(pin => pin.isPrimaryEvidence);
+      expect(isVerdictSolved(result)).toBe(supported && result.points.total >= 60);
+      expect(result.points.total === 100).toBe(
+        pins.every(pin => pin.isPrimaryEvidence) && c.clues.every(clue => !clue.isPrimaryEvidence || pins.includes(clue)),
+      );
+    }
+  }
 });

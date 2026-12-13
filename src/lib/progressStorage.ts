@@ -39,7 +39,8 @@ function parseProgressRecord(caseId: string, raw: unknown): CaseProgressRecord |
     !Number.isSafeInteger(attempts) ||
     attempts < 1 ||
     typeof lastAttemptAt !== 'string' ||
-    !Number.isFinite(Date.parse(lastAttemptAt))
+    !Number.isFinite(Date.parse(lastAttemptAt)) ||
+    new Date(lastAttemptAt).toISOString() !== lastAttemptAt
   ) {
     return null;
   }

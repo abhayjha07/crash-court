@@ -195,3 +195,14 @@ it('uses recorded 3D distances and sampled bins in generated evidence', () => {
     }
   }
 });
+
+it('reproduces the shared medium 4821 case after unrelated generations', () => {
+  const first = generateCase(4821, 'medium');
+  generateCase(999999, 'hard');
+  const replay = generateCase(4821, 'medium');
+  expect(replay).toEqual(first);
+  expect(replay.trueCause).toBe('command_injection');
+  expect(replay.faultOnsetSec).toBe(16);
+  expect(replay.frames.at(-1)?.truePos).toEqual([26.63, 233.69, 0]);
+  expect(replay.clues.filter(c => c.isPrimaryEvidence).map(c => c.timestamp)).toEqual([16, 16.5, 16]);
+});
