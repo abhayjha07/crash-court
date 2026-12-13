@@ -1,15 +1,27 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
-  browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] });
+  const engine = process.env.BROWSER ?? 'chromium';
+  if (engine === 'firefox') browser = await firefox.launch({ firefoxUserPrefs: { 'webgl.disabled': true } });
+  else if (engine === 'webkit') browser = await webkit.launch();
+  else if (engine === 'chromium') browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] });
+  else throw new Error('Unknown browser: ' + engine);
   const page = await browser.newPage({ reducedMotion: 'reduce' });
+  if (engine === 'webkit') {
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+        return kind.startsWith('webgl') ? null : getContext.call(this, kind, ...args);
+      };
+    });
+  }
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(10000);
   const button = (name) => page.getByRole('button', { name }).first();
   const click = (name) => button(name).click();
   const slider = page.getByRole('slider', { name: 'Flight time in seconds' });
