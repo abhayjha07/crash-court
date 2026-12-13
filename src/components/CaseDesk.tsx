@@ -308,10 +308,11 @@ export function CaseDesk({
           </div>
         </nav>
 
-        {/* Sleek 2-Line Minimal Preview Below List */}
-        {!proceduralExpanded && activePreviewCase && (
-          <div className="mt-4 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tracking-wider text-[#E2B753] uppercase">
+        {/* Reserve the preview so hovering a row cannot move the button under the pointer. */}
+        {!proceduralExpanded && (
+          <div className="mt-4 h-40 space-y-2">
+            {activePreviewCase ? <>
+            <div className="truncate font-mono text-[10px] tracking-wider text-[#E2B753] uppercase">
               <span>{activePreviewCase.location}</span>
 
             </div>
@@ -319,6 +320,7 @@ export function CaseDesk({
               {activePreviewCase.missionSummary}
             </p>
             <LogPreview data={activePreviewCase} />
+            </> : <p className="text-sm text-[#bec9d4]">Choose a seed and difficulty to create a repeatable synthetic case.</p>}
           </div>
         )}
       </div>

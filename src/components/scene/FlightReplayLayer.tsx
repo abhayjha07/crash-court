@@ -1,15 +1,15 @@
 import { useMemo, type RefObject } from 'react';
 import { Html, Line } from '@react-three/drei';
-import type { TrajectoryProjection } from '../../domain/replayMath';
-import { buildPostVerdictMarkers, interpolateTelemetryFrame } from '../../domain/replayMath';
-import type { CaseData, ComponentId } from '../../domain/types';
+import { buildPostVerdictMarkers, type TrajectoryProjection } from '../../domain/replayMath';
+import type { CaseData, ComponentId, TelemetryFrame } from '../../domain/types';
 import { ProceduralDrone, computeDroneRestElevation } from './ProceduralDrone';
 
 interface FlightReplayLayerProps {
   markerPortal: RefObject<HTMLElement>;
   caseData: CaseData;
   projection: TrajectoryProjection;
-  currentTimeSec: number;
+  interpFrame: TelemetryFrame;
+  droneRenderPos: [number, number, number];
   showGpsTrack: boolean;
   showVerdictMarkers: boolean;
   selectedSubsystem: ComponentId | null;
@@ -26,7 +26,8 @@ export function FlightReplayLayer({
   markerPortal,
   caseData,
   projection,
-  currentTimeSec,
+  interpFrame,
+  droneRenderPos,
   showGpsTrack,
   showVerdictMarkers,
   selectedSubsystem,
@@ -38,11 +39,7 @@ export function FlightReplayLayer({
   onHoverSubsystem,
   onJumpToTime,
 }: FlightReplayLayerProps) {
-  const interpFrame = useMemo(
-    () => interpolateTelemetryFrame(caseData.frames, currentTimeSec),
-    [caseData.frames, currentTimeSec],
-  );
-
+  const currentTimeSec = interpFrame.t;
   const isImpacted = currentTimeSec >= caseData.impactSec;
   const activeRotDeg = isImpacted ? caseData.crashSitePose.rotationDeg : interpFrame.attitudeDeg;
   const minClearanceY = computeDroneRestElevation(activeRotDeg);
@@ -50,39 +47,15 @@ export function FlightReplayLayer({
   const trueScenePos = projection.projectPoint(interpFrame.truePos);
   const gpsScenePos = projection.projectPoint(interpFrame.gpsPos);
 
-  const droneRenderPos: [number, number, number] = [
-    trueScenePos[0],
-    Math.max(minClearanceY, trueScenePos[1]),
-    trueScenePos[2],
-  ];
-
-  // Traversed trails up to currentTimeSec
-  const { traversedTrue, traversedGps } = useMemo(() => {
-    const tPts: [number, number, number][] = [];
-    const gPts: [number, number, number][] = [];
-
-    for (let i = 0; i < caseData.frames.length; i += 1) {
-      const f = caseData.frames[i]!;
-      if (f.t <= currentTimeSec) {
-        tPts.push(projection.truePoints[i]!);
-        gPts.push(projection.gpsPoints[i]!);
-      } else {
-        break;
-      }
-    }
-
-    tPts.push(trueScenePos);
-    gPts.push(gpsScenePos);
-
-    if (tPts.length === 1) {
-      tPts.push(tPts[0]!);
-    }
-    if (gPts.length === 1) {
-      gPts.push(gPts[0]!);
-    }
-
-    return { traversedTrue: tPts, traversedGps: gPts };
-  }, [caseData.frames, projection, currentTimeSec, trueScenePos, gpsScenePos]);
+  const traversedTrue: [number, number, number][] = [];
+  const traversedGps: [number, number, number][] = [];
+  for (const [i, frame] of caseData.frames.entries()) {
+    if (frame.t >= currentTimeSec && i > 0) break;
+    traversedTrue.push(projection.truePoints[i]!);
+    traversedGps.push(projection.gpsPoints[i]!);
+  }
+  traversedTrue.push(trueScenePos);
+  traversedGps.push(gpsScenePos);
 
   const verdictMarkers = useMemo(
     () => (showVerdictMarkers ? buildPostVerdictMarkers(caseData, projection) : []),

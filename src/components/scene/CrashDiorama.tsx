@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnvironmentKind } from '../../domain/types';
@@ -258,6 +258,8 @@ export function CrashDiorama({
   const rimLightRef = useRef<THREE.DirectionalLight>(null);
 
   const terrainGeo = useMemo(() => buildTopoTerrainGeometry(), []);
+  useEffect(() => () => terrainGeo.dispose(), [terrainGeo]);
+  const sweep = useRef<THREE.ShaderMaterial>(null);
   const targetRimColor = useMemo(
     () => new THREE.Color(PREVIEW_RIM_COLORS[previewIndex % PREVIEW_RIM_COLORS.length] ?? '#4A78A8'),
     [previewIndex],
@@ -273,7 +275,7 @@ export function CrashDiorama({
   );
 
   useFrame(({ clock }, delta) => {
-    lidarUniforms.uTime.value = clock.getElapsedTime();
+    if (sweep.current) sweep.current.uniforms.uTime!.value = clock.elapsedTime;
 
     const rim = rimLightRef.current;
     if (rim) {
@@ -330,6 +332,7 @@ export function CrashDiorama({
         <shaderMaterial
           transparent
           depthWrite={false}
+          ref={sweep}
           uniforms={lidarUniforms}
           vertexShader={LIDAR_VERTEX_SHADER}
           fragmentShader={LIDAR_FRAGMENT_SHADER}

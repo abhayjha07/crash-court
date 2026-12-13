@@ -930,8 +930,7 @@ export function Workspace({
         );
       })()}
 
-      <VerdictModal
-        isOpen={isVerdictModalOpen}
+      {isVerdictModalOpen && <VerdictModal
         caseData={caseData}
         pinnedClues={pinnedClues}
         onClose={() => setIsVerdictModalOpen(false)}
@@ -941,7 +940,7 @@ export function Workspace({
           setIsVerdictModalOpen(false);
           onSubmitVerdict(selectedCause);
         }}
-      />
+      />}
     </div>
   );
 }

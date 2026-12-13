@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "lint": "oxlint --deny-warnings src scripts vite.config.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -27,6 +28,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^5.1.4",
+    "oxlint": "^1.88.0",
     "playwright-core": "^1.66.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",

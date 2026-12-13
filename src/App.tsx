@@ -201,6 +201,8 @@ export function App() {
       setSelectedSubsystem(null);
       setHoveredSubsystem(null);
       setInspectedSubsystems(new Set<ComponentId>());
+      setFollowDrone(false);
+      setXrayMode(false);
       setFocusSeq(0);
       setResetCameraSeq(0);
       setIsPlaying(false);
@@ -212,7 +214,7 @@ export function App() {
 
   const handleOpenGeneratedCase = (seed: number, difficulty: Difficulty) => {
     const created = generateCase(seed, difficulty);
-    setGeneratedCases((prev) => ({ ...prev, [created.id]: created }));
+    setGeneratedCases({ [created.id]: created });
     setPreviewCase(created);
     setScreen({ kind: 'brief', caseId: created.id });
   };
@@ -331,11 +333,6 @@ export function App() {
               caseData={backdropCase}
               sceneMode={screen.kind === 'workspace' ? workspaceSceneMode : 'attract'}
               previewIndex={previewIndex}
-              onSceneModeChange={(mode) => {
-                if (mode !== 'attract') {
-                  setWorkspaceSceneMode(mode);
-                }
-              }}
               headless={true}
               currentTimeSec={currentTimeSec}
               showVerdictMarkers={postVerdictReview}
@@ -453,7 +450,11 @@ export function App() {
           scanlinesEnabled={scanlinesEnabled}
           onToggleScanlines={() => setScanlinesEnabled((prev) => !prev)}
           sceneMode={workspaceSceneMode}
-          onSceneModeChange={setWorkspaceSceneMode}
+          onSceneModeChange={mode => {
+            setFollowDrone(false);
+            setHoveredSubsystem(null);
+            setWorkspaceSceneMode(mode);
+          }}
           activePanel={activePanel}
           onActivePanelChange={setActivePanel}
           isDrawerOpen={isDrawerOpen}
@@ -473,7 +474,11 @@ export function App() {
           force2DOnly={force2DOnly}
           onForce2DOnlyChange={setForce2DOnly}
           show2DActive={show2DActive}
-          onResetCamera={() => setResetCameraSeq((prev) => prev + 1)}
+          onResetCamera={() => {
+            setFollowDrone(false);
+            setSelectedSubsystem(null);
+            setResetCameraSeq(prev => prev + 1);
+          }}
           currentTimeSec={currentTimeSec}
           isPlaying={isPlaying}
           speed={speed}
@@ -496,12 +501,11 @@ export function App() {
         />
       )}
 
-      <FieldManualModal
-        isOpen={isManualOpen}
+      {isManualOpen && <FieldManualModal
         initialTab={manualTab}
         onClose={handleCloseManual}
         onResetWalkthrough={handleResetWalkthrough}
-      />
+      />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useModalDialog } from '../lib/useModalDialog';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Bookmark, Check, Clock, FileCheck2, Lock, X } from 'lucide-react';
 import { CAUSES, getSubsystemMeta } from '../domain/subsystems';
@@ -5,7 +6,6 @@ import type { CaseData, CauseId, ClueDefinition } from '../domain/types';
 import { playSwitchClick, playVerdictThud } from '../lib/soundFx';
 
 interface VerdictModalProps {
-  isOpen: boolean;
   caseData: CaseData;
   pinnedClues: readonly ClueDefinition[];
   onClose: () => void;
@@ -15,7 +15,6 @@ interface VerdictModalProps {
 }
 
 export function VerdictModal({
-  isOpen,
   caseData,
   pinnedClues,
   onClose,
@@ -25,59 +24,17 @@ export function VerdictModal({
 }: VerdictModalProps) {
   const [selectedCause, setSelectedCause] = useState<CauseId | null>(null);
   const [isLocking, setIsLocking] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const lockTimerRef = useRef<number | null>(null);
   const headingId = useId();
   const radioGroupName = useId();
 
   useEffect(() => {
-    if (isOpen) {
-      setSelectedCause(null);
-      setIsLocking(false);
-    }
     return () => {
       if (lockTimerRef.current !== null) {
         window.clearTimeout(lockTimerRef.current);
         lockTimerRef.current = null;
       }
-    };
-  }, [isOpen, caseData.id]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (isOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!isOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) {
-      return;
-    }
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        dialog.close();
-      }
-    };
-    dialog.addEventListener('pointerdown', onPointerDown);
-    dialog.addEventListener('pointerup', onPointerUp);
-    return () => {
-      dialog.removeEventListener('pointerdown', onPointerDown);
-      dialog.removeEventListener('pointerup', onPointerUp);
     };
   }, []);
 

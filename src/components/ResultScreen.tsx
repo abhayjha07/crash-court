@@ -365,7 +365,6 @@ export function ResultScreen({
           <SceneContainer
             caseData={caseData}
             sceneMode="replay"
-            lockedReplayMode={true}
             currentTimeSec={currentTimeSec}
             showVerdictMarkers={true}
             selectedSubsystem={selectedSubsystem}

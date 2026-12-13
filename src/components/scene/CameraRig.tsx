@@ -1,4 +1,4 @@
-import { type ComponentRef, useEffect, useRef } from 'react';
+import { type ComponentRef, useEffect, useLayoutEffect, useRef } from 'react';
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -21,6 +21,11 @@ interface CameraRigProps {
   onYawChange?: (yawDeg: number) => void;
 }
 
+function setCameraZoom(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, zoom: number) {
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+}
+
 const DEG_TO_RAD = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 const FOLLOW_OFFSET = new THREE.Vector3(2.8, 2.0, 2.8);
@@ -35,13 +40,13 @@ export function CameraRig({
   onYawChange,
 }: CameraRigProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const { camera, size } = useThree();
+  const { camera, size, invalidate } = useThree();
   // Keep both paths visible as the telemetry drawer narrows the canvas.
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
-    camera.zoom = mode === 'replay' ? Math.min(1, aspect / 1.55) : 1;
-    camera.updateProjectionMatrix();
-  }, [camera, mode, size.width, size.height]);
+    setCameraZoom(camera, mode === 'replay' ? Math.min(1, aspect / 1.55) : 1);
+    invalidate();
+  }, [camera, mode, size.width, size.height, invalidate]);
 
   const isLerpingRef = useRef(false);
   const isDraggingRef = useRef(false);
@@ -66,9 +71,9 @@ export function CameraRig({
   }, []);
   const lastReportedYawRef = useRef(-999);
 
-  if (followPosition) {
-    latestFollowRef.current.set(followPosition[0], followPosition[1], followPosition[2]);
-  }
+  useLayoutEffect(() => {
+    if (followPosition) latestFollowRef.current.set(...followPosition);
+  }, [followPosition]);
 
   useEffect(() => {
     if (mode !== 'attract') {
@@ -111,9 +116,10 @@ export function CameraRig({
 
     desiredPosRef.current.copy(posVec);
     desiredTargetRef.current.copy(targetVec);
+    invalidate();
     isLerpingRef.current = true;
     prevFollowRef.current = null;
-  }, [mode, focusRequest, crashRotationDeg]);
+  }, [mode, focusRequest, crashRotationDeg, invalidate]);
 
   // Snap smoothly to follow offset in replay mode
   useEffect(() => {
@@ -125,9 +131,10 @@ export function CameraRig({
     desiredTargetRef.current.copy(target);
     desiredPosRef.current.copy(target).add(FOLLOW_OFFSET);
     desiredPosRef.current.y = Math.max(0.6, desiredPosRef.current.y);
+    invalidate();
     isLerpingRef.current = true;
     prevFollowRef.current = target.clone();
-  }, [mode, followDrone]);
+  }, [mode, followDrone, invalidate]);
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.1);
@@ -190,6 +197,11 @@ export function CameraRig({
     }
 
     if (isLerpingRef.current) {
+      if (mode === 'replay' && followDrone) {
+        desiredTargetRef.current.copy(latestFollowRef.current);
+        desiredPosRef.current.copy(latestFollowRef.current).add(FOLLOW_OFFSET);
+      }
+      invalidate();
       const alpha = reducedMotion.current ? 1 : 1 - Math.exp(-7 * dt);
       camera.position.lerp(desiredPosRef.current, alpha);
       controls.target.lerp(desiredTargetRef.current, alpha);
@@ -219,7 +231,7 @@ export function CameraRig({
         if (deltaMove.lengthSq() > 1e-8) {
           camera.position.add(deltaMove);
           controls.target.add(deltaMove);
-          camera.position.y = Math.max(0.35, camera.position.y);
+          camera.position.setY(Math.max(0.35, camera.position.y));
           controls.update();
           prevFollowRef.current.copy(curr);
         }

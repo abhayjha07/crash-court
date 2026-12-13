@@ -120,23 +120,14 @@ export function CrashEffects({ origin }: CrashEffectsProps) {
     return list;
   }, []);
 
-  const smokeArrays = useMemo(() => {
-    return {
-      positions: new Float32Array(SMOKE_COUNT * 3),
-      sizes: new Float32Array(SMOKE_COUNT),
-      alphas: new Float32Array(SMOKE_COUNT),
-      colors: new Float32Array(SMOKE_COUNT * 3),
-    };
-  }, []);
-
+  const smokeRef = useRef<THREE.Points>(null);
   const smokeGeo = useMemo(() => {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(smokeArrays.positions, 3));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(smokeArrays.sizes, 1));
-    geo.setAttribute('aAlpha', new THREE.BufferAttribute(smokeArrays.alphas, 1));
-    geo.setAttribute('aColor', new THREE.BufferAttribute(smokeArrays.colors, 3));
+    for (const [name, size] of Object.entries({position: 3, aSize: 1, aAlpha: 1, aColor: 3})) {
+      geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(SMOKE_COUNT * size), size));
+    }
     return geo;
-  }, [smokeArrays]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -190,10 +181,12 @@ export function CrashEffects({ origin }: CrashEffectsProps) {
     }
 
     // 1. Volumetric soft-puff rising smoke plume
-    const posAttr = smokeGeo.attributes['position'] as THREE.BufferAttribute;
-    const sizeAttr = smokeGeo.attributes['aSize'] as THREE.BufferAttribute;
-    const alphaAttr = smokeGeo.attributes['aAlpha'] as THREE.BufferAttribute;
-    const colorAttr = smokeGeo.attributes['aColor'] as THREE.BufferAttribute;
+    const geometry = smokeRef.current?.geometry;
+    if (!geometry) return;
+    const posAttr = geometry.attributes['position'] as THREE.BufferAttribute;
+    const sizeAttr = geometry.attributes['aSize'] as THREE.BufferAttribute;
+    const alphaAttr = geometry.attributes['aAlpha'] as THREE.BufferAttribute;
+    const colorAttr = geometry.attributes['aColor'] as THREE.BufferAttribute;
 
     for (let i = 0; i < SMOKE_COUNT; i += 1) {
       const seed = smokeSeeds[i]!;
@@ -202,15 +195,12 @@ export function CrashEffects({ origin }: CrashEffectsProps) {
       const windX = seed.driftX * rise + Math.sin(elapsed * 0.9 + i * 0.7) * seed.swirlRadius;
       const windZ = seed.driftZ * rise + Math.cos(elapsed * 0.8 + i * 0.5) * seed.swirlRadius;
 
-      smokeArrays.positions[i * 3] = origin[0] + windX;
-      smokeArrays.positions[i * 3 + 1] = origin[1] + 0.04 + rise;
-      smokeArrays.positions[i * 3 + 2] = origin[2] + windZ;
-
-      smokeArrays.sizes[i] = seed.baseScale * (0.45 + age * 2.25);
+      posAttr.setXYZ(i, origin[0] + windX, origin[1] + 0.04 + rise, origin[2] + windZ);
+      sizeAttr.setX(i, seed.baseScale * (0.45 + age * 2.25));
 
       const fadeIn = Math.min(1, age / 0.14);
       const fadeOut = Math.max(0, 1 - Math.max(0, age - 0.35) / 0.65);
-      smokeArrays.alphas[i] = fadeIn * fadeOut * 0.36;
+      alphaAttr.setX(i, fadeIn * fadeOut * 0.36);
 
       // Transition color from warm orange-lit soot near base -> dark slate charcoal higher up
       const coolMix = Math.min(1, age / 0.42);
@@ -218,9 +208,7 @@ export function CrashEffects({ origin }: CrashEffectsProps) {
       const r = (0.42 * warmGlow) * (1 - coolMix) + 0.24 * coolMix;
       const g = (0.24 * warmGlow) * (1 - coolMix) + 0.27 * coolMix;
       const b = 0.16 * (1 - coolMix) + 0.31 * coolMix;
-      smokeArrays.colors[i * 3] = r;
-      smokeArrays.colors[i * 3 + 1] = g;
-      smokeArrays.colors[i * 3 + 2] = b;
+      colorAttr.setXYZ(i, r, g, b);
     }
 
     posAttr.needsUpdate = true;
@@ -295,7 +283,7 @@ export function CrashEffects({ origin }: CrashEffectsProps) {
       />
 
       {puffTexture && (
-        <points geometry={smokeGeo} frustumCulled={false}>
+        <points ref={smokeRef} geometry={smokeGeo} frustumCulled={false}>
           <shaderMaterial
             transparent
             depthWrite={false}
