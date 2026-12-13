@@ -179,3 +179,19 @@ describe('caseGenerator — 80+ case stress test & strict non-ambiguity across a
     }
   });
 });
+
+it('uses recorded 3D distances and sampled bins in generated evidence', () => {
+  for (const seed of [1, 42, 4821, 999999]) {
+    const drift = generateCase(seed, 'hard', 'gps_spoofing');
+    const peak = drift.frames.reduce((a,b) => a.gpsImuResidualM > b.gpsImuResidualM ? a : b);
+    const clue = drift.clues.find(c => c.panel === 'gps_imu' && c.isPrimaryEvidence)!;
+    expect(clue.summary).toContain(`${peak.gpsImuResidualM.toFixed(2)} m`);
+    expect(clue.timestamp).toBe(peak.t);
+    for (const cause of ['mechanical_fault', 'sensor_attack'] as const) {
+      const c = generateCase(seed, 'medium', cause);
+      const bin = c.vibrationSpectrum.reduce((a,b) => a.magnitudeG > b.magnitudeG ? a : b);
+      expect(c.clues.find(x => x.panel === 'vibration' && x.isPrimaryEvidence)?.summary)
+        .toContain(`${bin.freqHz} Hz (${bin.magnitudeG.toFixed(2)} g)`);
+    }
+  }
+});
