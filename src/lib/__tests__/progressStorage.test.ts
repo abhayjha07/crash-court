@@ -44,3 +44,15 @@ describe('progressStorage — parseProgressJson', () => {
     expect(parsed['cc-01-ghost-drift']?.solved).toBe(true);
   });
 });
+
+it('isolates inconsistent records and reserved keys without changing the map prototype', () => {
+  const valid = { caseId: 'a', bestScore: 77, bestRank: 'A', attempts: 1,
+    solved: true, lastAttemptAt: '2026-12-07T09:00:00.000Z' };
+  const map = parseProgressJson(JSON.stringify({
+    a: valid, b: valid, c: { ...valid, caseId: 'c', bestRank: 'S' },
+    d: { ...valid, caseId: 'd', solved: false },
+    ['__proto__']: { ...valid, caseId: '__proto__' },
+  }));
+  expect(map).toEqual({ a: valid });
+  expect(Object.getPrototypeOf(map)).toBe(Object.prototype);
+});

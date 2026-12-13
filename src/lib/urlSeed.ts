@@ -25,7 +25,7 @@ export function parseCaseQuery(search: string): ParsedSeedQuery | null {
       return null;
     }
     const parsedNum = Number(rawSeed);
-    if (!Number.isFinite(parsedNum)) {
+    if (!Number.isSafeInteger(parsedNum)) {
       return null;
     }
     const seed = normalizeCaseSeed(parsedNum);

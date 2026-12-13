@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, ChevronRight, Dices, Volume2, VolumeX } from 'lucide-react';
-import { MAX_SEED, MIN_SEED, normalizeCaseSeed } from '../domain/caseGenerator';
+import { MAX_SEED, MIN_SEED } from '../domain/caseGenerator';
 import type { CaseData, CaseProgressRecord, Difficulty } from '../domain/types';
 import { playHoverTick, playSwitchClick } from '../lib/soundFx';
 import { CopyCaseLinkButton } from './CopyCaseLinkButton';
@@ -65,7 +65,8 @@ export function CaseDesk({
   const lastHoveredRowRef = useRef<number>(-1);
   const seedFieldId = useId();
 
-  const parsedSeed = normalizeCaseSeed(Number(seedInput));
+  const parsedSeed = Number(seedInput);
+  const validSeed = Number.isInteger(parsedSeed) && parsedSeed >= MIN_SEED && parsedSeed <= MAX_SEED;
   const selectedDiffMeta =
     DIFFICULTY_OPTIONS.find((d) => d.id === difficulty) ?? DIFFICULTY_OPTIONS[1]!;
 
@@ -89,7 +90,7 @@ export function CaseDesk({
   const handleGenerateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     playSwitchClick();
-    onGenerateCase(parsedSeed, difficulty);
+    if (validSeed) onGenerateCase(parsedSeed, difficulty);
   };
 
   return (
@@ -270,7 +271,7 @@ export function CaseDesk({
                       max={MAX_SEED}
                       value={seedInput}
                       onChange={(e) => setSeedInput(e.target.value)}
-                      onBlur={() => setSeedInput(String(parsedSeed))}
+                      aria-invalid={!validSeed}
                       className="w-24 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-xs tabular-nums text-[#F2F0EA] focus:border-[#E2B753] focus:outline-none"
                     />
                     <button
@@ -290,15 +291,15 @@ export function CaseDesk({
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <CopyCaseLinkButton
+                  {validSeed ? <CopyCaseLinkButton
                     seed={parsedSeed}
                     difficulty={difficulty}
                     label="COPY CASE LINK"
                     compact
-                  />
+                  /> : <span role="alert" className="text-xs text-[#ff926b]">Enter a whole number from 1 to 999999.</span>}
                   <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
+                    type="submit" disabled={!validSeed}
+                    className="disabled:opacity-50 inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
                   >
                     OPEN SAMPLE BRIEF
                     <ArrowRight className="h-3.5 w-3.5" />

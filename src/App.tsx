@@ -30,6 +30,7 @@ import {
   type ProgressMap,
   loadCaseProgress,
   recordVerdictProgress,
+  saveCaseProgress,
 } from './lib/progressStorage';
 import { isAudioEnabled, playHoverTick, playInspectPing, toggleAudioEnabled } from './lib/soundFx';
 import { parseCaseQuery, syncUrlToCase } from './lib/urlSeed';
@@ -67,6 +68,7 @@ export function App() {
   const [generatedCases, setGeneratedCases] = useState<Record<string, CaseData>>(
     initialRoute.generatedCases,
   );
+  const [saveFailed, setSaveFailed] = useState(false);
   const [progressByCase, setProgressByCase] = useState<ProgressMap>(() => loadCaseProgress());
   const [onboarding, setOnboarding] = useState<OnboardingState>(() => loadOnboardingState());
   const [isManualOpen, setIsManualOpen] = useState(false);
@@ -189,8 +191,9 @@ export function App() {
   }, [isManualOpen, handleCloseManual, handleOpenManual]);
 
   useEffect(() => {
+    if (screen.kind !== 'workspace') setIsPlaying(false);
     syncUrlToCase(screen.kind === 'desk' ? null : (activeCase ?? null));
-  }, [screen.kind, activeCase]);
+  }, [screen.kind, activeCase, setIsPlaying]);
 
   const activePins =
     activeCase ? (pinnedByCase[activeCase.id] ?? new Set<string>()) : new Set<string>();
@@ -274,7 +277,9 @@ export function App() {
     });
 
     setResultsByCase((prev) => ({ ...prev, [caseId]: result }));
-    setProgressByCase((prev) => recordVerdictProgress(prev, caseId, result));
+    const progress = recordVerdictProgress(progressByCase, caseId, result);
+    setProgressByCase(progress);
+    setSaveFailed(!saveCaseProgress(progress));
     setIsPlaying(false);
     setScreen({ kind: 'result', caseId });
   };
@@ -375,6 +380,12 @@ export function App() {
         </>
       )}
 
+      {saveFailed && screen.kind === 'result' && (
+        <div role="alert" className="border-b border-[#e2b753] bg-black p-3 text-center text-sm text-[#e2b753]">
+          Couldn’t save progress to this browser. Your score is available in this tab only.
+          <button className="ml-3 underline" onClick={() => setSaveFailed(!saveCaseProgress(progressByCase))}>Retry save</button>
+        </div>
+      )}
       {screen.kind === 'result' && (
         <AppHeader
           onBackToDesk={() => setScreen({ kind: 'desk' })}

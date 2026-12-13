@@ -54,3 +54,7 @@ describe('urlSeed — parseCaseQuery and buildCaseShareUrl', () => {
     });
   });
 });
+
+it('rejects unsafe seed integers before normalization', () => {
+  expect(parseCaseQuery('?seed=9007199254740993')).toBeNull();
+});
