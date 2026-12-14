@@ -44,11 +44,17 @@ export function buildVibrationSpectrum(
   maxFreqHz = 340,
   stepHz = 5,
 ): VibrationBin[] {
+  const start = minFreqHz ?? 8;
+  if (![start, maxFreqHz, stepHz, baselineFloorG].every(Number.isFinite) ||
+      start < 0 || maxFreqHz < start || stepHz <= 0 || maxFreqHz + stepHz === maxFreqHz ||
+      peaks.some(p => ![p.freqHz, p.amplitudeG, p.bandwidthHz].every(Number.isFinite) || p.bandwidthHz <= 0)) {
+    throw new RangeError('Invalid spectrum bounds, step or peak bandwidth.');
+  }
   const frequencies: number[] = [];
 
   if (minFreqHz === undefined) {
     // High-resolution low band (8–36 Hz, step 2 Hz) captures aliased control-band tones
-    for (let f = 8; f <= 36; f += 2) {
+    for (let f = 8; f <= Math.min(36, maxFreqHz); f += 2) {
       frequencies.push(f);
     }
     for (let f = 40; f <= maxFreqHz; f += stepHz) {
@@ -93,11 +99,19 @@ export interface TrajectoryInput {
 
 export function buildTelemetryFrames(input: TrajectoryInput): TelemetryFrame[] {
   const step = input.stepSec ?? TELEMETRY_STEP_SEC;
-  const count = Math.round(input.durationSec / step);
+  // Frame timestamps have centisecond precision. Always include the actual endpoint.
+  const duration = input.durationSec;
+  const ticks = Math.round(duration * 100);
+  const stride = Math.round(step * 100);
+  if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks / 100 !== duration ||
+      !Number.isSafeInteger(stride) || stride < 1 || stride / 100 !== step) {
+    throw new RangeError('Expected nonnegative duration and positive step in whole centiseconds.');
+  }
+  const count = Math.ceil(ticks / stride);
   const frames: TelemetryFrame[] = [];
 
   for (let i = 0; i <= count; i += 1) {
-    const t = roundTo(i * step, 2);
+    const t = Math.min(i * stride, ticks) / 100;
     const raw = input.sampleAt(t);
     const residual = euclideanDistance3D(raw.truePos, raw.gpsPos);
 

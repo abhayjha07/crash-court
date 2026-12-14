@@ -14,7 +14,6 @@ interface TimelinePanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -27,7 +26,6 @@ export function TimelinePanel({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: TimelinePanelProps) {
   const matchingClueForEvent = (evt: TimelineEvent): ClueDefinition | undefined =>
@@ -133,9 +131,8 @@ export function TimelinePanel({
                   ) : (
                     <button
                       type="button"
-                      onClick={(e) => {
+                      onClick={() => {
                         playPinSnap();
-                        onPinTrigger?.(matchedClue, e.currentTarget.getBoundingClientRect());
                         onTogglePin(matchedClue.id);
                       }}
                       className="group inline-flex shrink-0 items-center gap-1 border border-[#FF4D1A] bg-[#FF4D1A]/18 px-2.5 py-1 font-mono text-[10px] font-bold text-[#F2F0EA] hover:bg-[#FF4D1A] hover:text-[#0A0B0D]"
@@ -154,7 +151,6 @@ export function TimelinePanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
-        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

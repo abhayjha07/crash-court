@@ -84,10 +84,24 @@ export function evaluateVerdict(
     precisionPoints = Math.max(0, Math.min(MAX_PRECISION_POINTS, MAX_PRECISION_POINTS - penalty));
   }
 
-  const total = causePoints + recallPoints + precisionPoints;
+  const hits = matchedPrimaryClues.length;
+  const noise = flaggedRedHerrings.length + extraBenignClues.length;
+  const distractors = caseData.clues.length - totalPrimaryCount;
+  // Compare hit rate with false-positive rate by cross multiplication.
+  // A file without distractors has nothing to filter out.
+  let evidenceStatus: VerdictResult['evidenceStatus'] = 'accepted';
+  if (!hits) evidenceStatus = 'unsupported';
+  else if (noise >= hits) evidenceStatus = 'no_majority';
+  else if (distractors && hits * distractors <= noise * totalPrimaryCount) {
+    evidenceStatus = 'unfiltered';
+  }
+
+  // Keep raw component scores for feedback even when the selection earns no credit.
+  const total = causePoints + (evidenceStatus === 'accepted' ? recallPoints + precisionPoints : 0);
   const { rank, rankLabel } = getInvestigatorRank(total);
 
   return {
+    evidenceStatus,
     causeCorrect,
     selectedCause: submission.selectedCause,
     trueCause: caseData.trueCause,

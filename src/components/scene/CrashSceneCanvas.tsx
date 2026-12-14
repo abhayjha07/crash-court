@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { interpolateTelemetryFrame, projectTrajectoryToScene } from '../../domain/replayMath';
+import { interpolateTelemetryFrame, type TrajectoryProjection } from '../../domain/replayMath';
 import { OVERVIEW_CAMERA_PRESET } from '../../domain/scenePresets';
 import type { CaseData, ComponentId } from '../../domain/types';
 import { CameraRig, type CameraFocusRequest } from './CameraRig';
@@ -22,6 +22,7 @@ interface CrashSceneCanvasProps {
   inspectedSubsystems: ReadonlySet<ComponentId>;
   xrayMode: boolean;
   qualityMode: 'high' | 'low';
+  projection: TrajectoryProjection;
   focusRequest: CameraFocusRequest;
   onSelectSubsystem: (id: ComponentId) => void;
   onHoverSubsystem: (id: ComponentId | null) => void;
@@ -43,6 +44,7 @@ export default function CrashSceneCanvas({
   inspectedSubsystems,
   xrayMode,
   qualityMode,
+  projection,
   focusRequest,
   onSelectSubsystem,
   onHoverSubsystem,
@@ -51,7 +53,7 @@ export default function CrashSceneCanvas({
   onContextLost,
 }: CrashSceneCanvasProps) {
   const [markerHost, setMarkerHost] = useState<HTMLDivElement | null>(null);
-  const markerPortal = useMemo(() => markerHost ? { current: markerHost } : undefined, [markerHost]);
+  const markerPortal = useMemo(() => (markerHost ? { current: markerHost } : undefined), [markerHost]);
   const cleanupContextListenerRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -61,20 +63,18 @@ export default function CrashSceneCanvas({
     };
   }, []);
 
-  const projection = useMemo(
-    () => projectTrajectoryToScene(caseData.frames),
-    [caseData.frames],
+  const replayFrame = useMemo(
+    () => (sceneMode === 'replay' ? interpolateTelemetryFrame(caseData.frames, currentTimeSec) : null),
+    [caseData.frames, currentTimeSec, sceneMode],
   );
-
-  const followPosition = useMemo<[number, number, number]>(() => {
-    if (sceneMode !== 'replay') {
-      return [0, 0.25, 0];
-    }
-    const frame = interpolateTelemetryFrame(caseData.frames, currentTimeSec);
-    const pt = projection.projectPoint(frame.truePos);
-    const minY = computeDroneRestElevation(frame.attitudeDeg);
-    return [pt[0], Math.max(minY, pt[1]), pt[2]];
-  }, [sceneMode, caseData.frames, currentTimeSec, projection]);
+  const followPosition = useMemo(() => {
+    if (!replayFrame) return undefined;
+    const pt = projection.projectPoint(replayFrame.truePos);
+    const rotation =
+      replayFrame.t >= caseData.impactSec ? caseData.crashSitePose.rotationDeg : replayFrame.attitudeDeg;
+    pt[1] = Math.max(computeDroneRestElevation(rotation), pt[1]);
+    return pt;
+  }, [replayFrame, caseData, projection]);
 
   const shadowsEnabled = qualityMode === 'high';
   const restElevation = computeDroneRestElevation(caseData.crashSitePose.rotationDeg);
@@ -85,7 +85,8 @@ export default function CrashSceneCanvas({
       <div ref={setMarkerHost} className="pointer-events-none absolute inset-0 z-10" />
       {markerPortal && (
         <Canvas
-          shadows={shadowsEnabled}
+          frameloop={sceneMode === 'replay' ? 'demand' : 'always'}
+          shadows={shadowsEnabled ? 'percentage' : false}
           dpr={shadowsEnabled ? [1, 1.5] : 1}
           camera={{
             position: OVERVIEW_CAMERA_PRESET.position,
@@ -108,13 +109,13 @@ export default function CrashSceneCanvas({
           }}
           onPointerMissed={() => onHoverSubsystem(null)}
         >
-          <color
-            attach="background"
-            args={[sceneMode === 'replay' ? '#0C1219' : '#12161D']}
-          />
+          <color attach="background" args={[sceneMode === 'replay' ? '#0C1219' : '#12161D']} />
           <fogExp2
             attach="fog"
-            args={[sceneMode === 'replay' ? '#0E151D' : '#161B22', sceneMode === 'replay' ? 0.036 : 0.068]}
+            args={[
+              sceneMode === 'replay' ? '#0E151D' : '#161B22',
+              sceneMode === 'replay' ? 0.036 : 0.068,
+            ]}
           />
 
           <CrashDiorama
@@ -124,7 +125,7 @@ export default function CrashSceneCanvas({
             previewIndex={previewIndex}
           />
 
-          {sceneMode !== 'replay' ? (
+          {!replayFrame || !followPosition ? (
             <>
               <ProceduralDrone
                 crashSitePose={caseData.crashSitePose}
@@ -146,7 +147,8 @@ export default function CrashSceneCanvas({
               markerPortal={markerPortal}
               caseData={caseData}
               projection={projection}
-              currentTimeSec={currentTimeSec}
+              interpFrame={replayFrame}
+              droneRenderPos={followPosition}
               showGpsTrack={showGpsTrack}
               showVerdictMarkers={showVerdictMarkers}
               selectedSubsystem={selectedSubsystem}

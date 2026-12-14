@@ -1,0 +1,12 @@
+{
+  "plugins": ["typescript", "react", "unicorn"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "typescript/no-explicit-any": "error",
+    "no-debugger": "error",
+    "no-empty": "error",
+    "no-duplicate-imports": "error"
+  }
+}

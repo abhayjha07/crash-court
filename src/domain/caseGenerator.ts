@@ -435,7 +435,9 @@ export function generateCase(
     // Strictly <= 0.36g broadband low-frequency wind gust lobe (outside 8–28 Hz and 115–180 Hz)
     spectrumPeaks.push({ freqHz: 45, amplitudeG: 0.2, bandwidthHz: 11 });
   }
-  const vibrationSpectrum = buildVibrationSpectrum(spectrumPeaks, 0.11);
+  const vibrationSpectrum = buildVibrationSpectrum(spectrumPeaks, 0.11, undefined, trueCause === 'mechanical_fault' ? 350 : 340);
+  // Clues describe the displayed bins, which include the background floor and ripple.
+  const peakBin = vibrationSpectrum.reduce((a, b) => a.magnitudeG >= b.magnitudeG ? a : b);
 
   // Build MAVLink Messages
   const messages: MavlinkMessage[] = [
@@ -778,16 +780,16 @@ export function generateCase(
   const clues: ClueDefinition[] = [];
 
   if (trueCause === 'gps_spoofing') {
-    const peakResidualT = roundTo(durationSec - 1.5, 1);
+    const peak = frames.reduce((a, b) => a.gpsImuResidualM >= b.gpsImuResidualM ? a : b);
     const altSplitT = roundTo(Math.min(durationSec - 1, faultOnsetSec + 5.0), 1);
     clues.push(
       {
         id: `${id}-c1`,
         panel: 'gps_imu',
         subsystem: 'gps_module',
-        timestamp: peakResidualT,
+        timestamp: peak.t,
         label: 'Sustained GPS–IMU Residual Divergence',
-        summary: `GPS-vs-IMU residual climbs past 10 m and peaks near ${spoofDriftMagM.toFixed(0)} m while IMU speed remains smooth.`,
+        summary: `GPS distance from the reference track exceeds 10 m and peaks at ${peak.gpsImuResidualM.toFixed(2)} m while IMU speed remains smooth.`,
         isPrimaryEvidence: true,
         isRedHerring: false,
         explanation:
@@ -864,12 +866,12 @@ export function generateCase(
         panel: 'vibration',
         subsystem: 'propellers',
         timestamp: faultOnsetSec,
-        label: `${rpmFreqHz} Hz / ${rpmFreqHz * 2} Hz Rotor Harmonic Spike`,
-        summary: `FFT spectrum spikes sharply at ${rpmFreqHz} Hz (${rpmAmpG.toFixed(2)} g) with a 2x harmonic at ${rpmFreqHz * 2} Hz.`,
+        label: `${peakBin.freqHz} Hz Rotor Band Peak`,
+        summary: `The highest bin is ${peakBin.freqHz} Hz (${peakBin.magnitudeG.toFixed(2)} g). Look for a second peak near ${rpmFreqHz * 2} Hz.`,
         isPrimaryEvidence: true,
         isRedHerring: false,
         explanation:
-          'A narrow 1x RPM fundamental peak plus 2x harmonic above 0.85 g is diagnostic of mechanical propeller/motor damage.',
+          'The strong rotor-band peak and single saturated motor match the mechanical fault in this case.',
       },
       {
         id: `${id}-c2`,
@@ -905,7 +907,7 @@ export function generateCase(
         subsystem: 'flight_controller',
         timestamp: faultOnsetSec,
         label: `Aliased ${aliasFreqHz} Hz Control-Band Spike`,
-        summary: `Spectrum peaks sharply at ${aliasFreqHz} Hz (${aliasAmpG.toFixed(2)} g) in the 8–28 Hz control band while 115–180 Hz RPM band stays clean.`,
+        summary: `Spectrum peaks sharply at ${peakBin.freqHz} Hz (${peakBin.magnitudeG.toFixed(2)} g) in the 8–28 Hz control band while 115–180 Hz RPM band stays clean.`,
         isPrimaryEvidence: true,
         isRedHerring: false,
         explanation:

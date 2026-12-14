@@ -1,4 +1,5 @@
-import { useId, useMemo, useState } from 'react';
+import { FlightRecorder } from './FlightRecorder';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -6,8 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Dices,
-  Pause,
-  Play,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -20,6 +19,9 @@ import {
   projectTrajectoryToScene,
 } from '../domain/replayMath';
 import {
+  EXTRA_BENIGN_PENALTY,
+  RED_HERRING_PENALTY,
+  SOLVE_SCORE_THRESHOLD,
   MAX_CAUSE_POINTS,
   MAX_PRECISION_POINTS,
   MAX_RECALL_POINTS,
@@ -28,7 +30,7 @@ import {
 import { getCauseMeta, getPanelMeta, getSubsystemMeta } from '../domain/subsystems';
 import type { CaseData, ClueDefinition, ComponentId, VerdictResult } from '../domain/types';
 import { playSwitchClick } from '../lib/soundFx';
-import { PLAYBACK_SPEEDS, useFlightPlayback } from '../lib/useFlightPlayback';
+import { useFlightPlayback } from '../lib/useFlightPlayback';
 import { CopyCaseLinkButton, SeedBadge } from './CopyCaseLinkButton';
 import { SceneContainer } from './scene/SceneContainer';
 
@@ -138,7 +140,6 @@ export function ResultScreen({
 
   const [selectedSubsystem, setSelectedSubsystem] = useState<ComponentId>('flight_controller');
   const [focusSeq, setFocusSeq] = useState(0);
-  const replaySliderId = useId();
 
   const maxDurationSec = caseData.flightDurationSec;
   const {
@@ -166,8 +167,6 @@ export function ResultScreen({
   }, [caseData]);
 
   const inspectedSet = useMemo(() => new Set<ComponentId>([selectedSubsystem]), [selectedSubsystem]);
-  const onsetPct = maxDurationSec > 0 ? (caseData.faultOnsetSec / maxDurationSec) * 100 : 0;
-  const isAtEnd = currentTimeSec >= maxDurationSec - 0.02;
 
   const rankStyles =
     result.rank === 'S' || result.rank === 'A' || result.rank === 'B'
@@ -181,6 +180,13 @@ export function ResultScreen({
   const precisionPct =
     MAX_PRECISION_POINTS > 0 ? (result.points.precision / MAX_PRECISION_POINTS) * 100 : 0;
 
+  const evidenceAccepted = result.evidenceStatus === 'accepted';
+  const feedback = {
+    unsupported: 'Pin a primary observation that supports your hypothesis.',
+    no_majority: 'Routine and misleading observations equal or outnumber primary matches. Remove unrelated pins.',
+    unfiltered: 'Your selection is no more focused than the full file. Remove routine or misleading pins.',
+    accepted: 'Your pins favor primary observations over unrelated ones.',
+  };
   const flaggedNoise = [...result.flaggedRedHerrings, ...result.extraBenignClues];
 
   return (
@@ -240,17 +246,22 @@ export function ResultScreen({
         </header>
 
         <section aria-label="How to read your score" className="space-y-2 border border-[#242930] bg-[#0A0B0D] p-4 text-sm leading-relaxed text-[#D5DBE2]">
-          <h2 className="font-semibold text-[#F2F0EA]">How to read this debrief</h2>
-          <p>Your selected cause and pinned clue IDs were compared with this synthetic
-            case’s predefined answer key. The score measures your investigation choices;
-            it is not a probability, automated diagnosis, or finding about a real aircraft.</p>
-          <p>Root cause: 50 points for a match. Evidence recall: up to 35 points for
-            the share of primary clues pinned, rounded to a whole point. Noise discipline:
-            15 points if at least one primary clue is pinned, minus 7 per red herring
-            and 4 per other benign clue, with a minimum of zero.</p>
-          <p>A case is closed when the cause matches and the total is at least 60/100.
-            Review confirmed, missed, and irrelevant clues below to improve your next attempt.
-            The replay visualizes generated telemetry; it does not simulate flight physics.</p>
+          <h2 className="font-semibold text-[#F2F0EA]">How your verdict scored</h2>
+          <p>
+            {result.causeCorrect ? 'Cause matched' : 'Cause missed'} · {result.points.cause}/{MAX_CAUSE_POINTS} points.
+            You pinned {result.matchedPrimaryClues.length} of {result.matchedPrimaryClues.length + result.missedPrimaryClues.length} primary
+            observations and {flaggedNoise.length} unrelated observations.
+          </p>
+          <p className={evidenceAccepted ? 'text-[#86dca2]' : 'text-[#efc26a]'}>
+            Evidence credit · {result.points.total - result.points.cause}/50. {feedback[result.evidenceStatus]}
+          </p>
+          {evidenceAccepted && <p>
+            Coverage earns {result.points.recall}/{MAX_RECALL_POINTS}. Relevance starts at {MAX_PRECISION_POINTS} and
+            loses {RED_HERRING_PENALTY} per misleading clue and {EXTRA_BENIGN_PENALTY} per routine clue, down to zero.
+          </p>}
+          <p>A correct cause and {SOLVE_SCORE_THRESHOLD} points close the case. This score compares your choices
+            with a synthetic answer key. It measures neither diagnostic confidence nor real-world proficiency.</p>
+          <p className="text-xs text-[#abb6c2]">Replay follows synthetic samples. Flight dynamics and collision forces are not modeled.</p>
         </section>
 
         {/* Verdict vs Scenario Answer */}
@@ -315,13 +326,13 @@ export function ResultScreen({
             <div className="flex items-center justify-between text-xs">
               <span className="font-mono text-[#7A838E]">EVIDENCE RECALL</span>
               <span className="font-mono font-bold tabular-nums text-[#3FB950]">
-                {result.points.recall} / {MAX_RECALL_POINTS}
+                {evidenceAccepted ? result.points.recall : 0} / {MAX_RECALL_POINTS}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden border border-[#242930] bg-[#0D0F12]">
               <div
                 className="h-full bg-[#3FB950] transition-all"
-                style={{ width: `${recallPct}%` }}
+                style={{ width: `${evidenceAccepted ? recallPct : 0}%` }}
               />
             </div>
           </div>
@@ -330,13 +341,13 @@ export function ResultScreen({
             <div className="flex items-center justify-between text-xs">
               <span className="font-mono text-[#7A838E]">NOISE DISCIPLINE</span>
               <span className="font-mono font-bold tabular-nums text-[#5B8FB9]">
-                {result.points.precision} / {MAX_PRECISION_POINTS}
+                {evidenceAccepted ? result.points.precision : 0} / {MAX_PRECISION_POINTS}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden border border-[#242930] bg-[#0D0F12]">
               <div
                 className="h-full bg-[#5B8FB9] transition-all"
-                style={{ width: `${precisionPct}%` }}
+                style={{ width: `${evidenceAccepted ? precisionPct : 0}%` }}
               />
             </div>
           </div>
@@ -350,7 +361,7 @@ export function ResultScreen({
                 UNLOCKED 3D FLIGHT RECONSTRUCTION
               </h2>
               <p className="mt-0.5 text-xs text-[#7A838E]">
-                Compare the simulated true path (TRUE IMU) with reported GPS. Jump to onset, peak, or impact to see how the signals diverge.
+                Compare the simulated true path (REFERENCE) with reported GPS. Jump to onset, peak, or impact to see how the signals diverge.
               </p>
             </div>
             <button
@@ -369,7 +380,6 @@ export function ResultScreen({
           <SceneContainer
             caseData={caseData}
             sceneMode="replay"
-            lockedReplayMode={true}
             currentTimeSec={currentTimeSec}
             showVerdictMarkers={true}
             selectedSubsystem={selectedSubsystem}
@@ -385,81 +395,8 @@ export function ResultScreen({
           />
 
           <div className="film-strip-bar space-y-3 border border-[#242930] p-3.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSwitchClick();
-                    togglePlay();
-                  }}
-                  aria-label={isPlaying ? 'Pause flight replay' : isAtEnd ? 'Replay flight' : 'Play flight replay'}
-                  className="inline-flex h-8 items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A]/15 px-2.5 font-mono text-xs font-semibold text-[#FF4D1A] hover:bg-[#FF4D1A]/25"
-                >
-                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  <span>{isPlaying ? 'PAUSE' : isAtEnd ? 'REPLAY' : 'PLAY'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSwitchClick();
-                    reset();
-                  }}
-                  aria-label="Reset replay to 0.0s"
-                  className="inline-flex h-8 w-8 items-center justify-center border border-[#242930] bg-[#0D0F12] text-[#7A838E] hover:border-[#F2F0EA] hover:text-[#F2F0EA]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <div className="flex min-w-[160px] flex-1 flex-col gap-1">
-                <label htmlFor={replaySliderId} className="sr-only">
-                  Post-verdict flight replay scrubber
-                </label>
-                <input
-                  id={replaySliderId}
-                  type="range"
-                  min={0}
-                  max={maxDurationSec}
-                  step={0.05}
-                  value={currentTimeSec}
-                  onChange={(e) => seek(Number(e.target.value))}
-                  className="w-full"
-                />
-                <div className="relative h-1 w-full bg-[#1C2128]">
-                  <div
-                    className="absolute top-0 h-1 w-1.5 -translate-x-1/2 bg-[#E2B753]"
-                    style={{ left: `${onsetPct}%` }}
-                    title={`Fault Onset: ${caseData.faultOnsetSec.toFixed(1)}s`}
-                  />
-                  <div
-                    className="absolute top-0 right-0 h-1 w-1.5 bg-[#EF4444]"
-                    title={`Impact: ${caseData.impactSec.toFixed(1)}s`}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1">
-                {PLAYBACK_SPEEDS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      playSwitchClick();
-                      setSpeed(s);
-                    }}
-                    aria-pressed={speed === s}
-                    className={`border px-2 py-1 font-mono text-[11px] tabular-nums ${
-                      speed === s
-                        ? 'border-[#FF4D1A] bg-[#FF4D1A]/20 text-[#FF4D1A]'
-                        : 'border-[#242930] bg-[#0D0F12] text-[#7A838E] hover:text-[#F2F0EA]'
-                    }`}
-                  >
-                    {s}x
-                  </button>
-                ))}
-              </div>
-            </div>
+            <FlightRecorder data={caseData} frame={liveFrame} playing={isPlaying} speed={speed}
+              review toggle={togglePlay} reset={reset} seek={seek} changeSpeed={setSpeed} />
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#242930] pt-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">

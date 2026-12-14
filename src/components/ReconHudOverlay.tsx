@@ -1,10 +1,9 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type Ref, useImperativeHandle, useRef } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { playSwitchClick } from '../lib/soundFx';
 
 interface ReconHudOverlayProps {
-  yawDegRef: RefObject<number>;
-  elapsedSec: number;
+  headingRef: Ref<(degrees: number) => void>;
   audioEnabled: boolean;
   onToggleAudio: () => void;
   scanlinesEnabled: boolean;
@@ -31,8 +30,7 @@ const PX_PER_DEG = 2.4;
 const CYCLE_WIDTH_PX = 360 * PX_PER_DEG;
 
 export function ReconHudOverlay({
-  yawDegRef,
-  elapsedSec,
+  headingRef,
   audioEnabled,
   onToggleAudio,
   scanlinesEnabled,
@@ -42,32 +40,14 @@ export function ReconHudOverlay({
   const tapeTrackRef = useRef<HTMLDivElement | null>(null);
   const hdgReadoutRef = useRef<HTMLSpanElement | null>(null);
 
-  // Zero-re-render 60fps compass tape tracking yawDegRef directly on DOM
-  useEffect(() => {
-    let rafId = 0;
-    const syncTape = () => {
-      const deg = ((yawDegRef.current % 360) + 360) % 360;
-      const track = tapeTrackRef.current;
-      if (track) {
-        const shiftPx = -deg * PX_PER_DEG;
-        track.style.transform = `translate3d(${shiftPx.toFixed(1)}px, 0, 0)`;
-      }
-      const labelEl = hdgReadoutRef.current;
-      if (labelEl) {
-        const rounded = Math.round(deg) % 360;
-        const formatted = String(rounded).padStart(3, '0');
-        if (labelEl.textContent !== formatted) {
-          labelEl.textContent = formatted;
-        }
-      }
-      rafId = window.requestAnimationFrame(syncTape);
-    };
-    rafId = window.requestAnimationFrame(syncTape);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [yawDegRef]);
-
-  const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
-  const secs = String(elapsedSec % 60).padStart(2, '0');
+  // Update only when the camera reports a new heading.
+  useImperativeHandle(headingRef, () => (degrees: number) => {
+    const deg = ((degrees % 360) + 360) % 360;
+    const track = tapeTrackRef.current;
+    if (track) track.style.transform = `translate3d(${(-deg * PX_PER_DEG).toFixed(1)}px, 0, 0)`;
+    const label = hdgReadoutRef.current;
+    if (label) label.textContent = String(Math.round(deg) % 360).padStart(3, '0');
+  }, []);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
@@ -132,10 +112,7 @@ export function ReconHudOverlay({
         <div className="pointer-events-auto absolute top-2 right-3 flex items-center gap-1.5 border border-[#242930] bg-[#0D0F12]/80 px-2.5 py-1 font-mono text-[10px] text-[#7A838E] backdrop-blur-md">
           <span className="inline-flex items-center gap-1.5 text-[#F2F0EA]">
             <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse bg-[#FF4D1A]" />
-            <span>REC</span>
-            <span className="tabular-nums text-[#7A838E]">
-              00:{mins}:{secs}
-            </span>
+            <span>SIM</span>
           </span>
 
           <span className="h-3 w-px bg-[#242930]" aria-hidden="true" />

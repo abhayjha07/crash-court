@@ -30,6 +30,7 @@ import {
   type ProgressMap,
   loadCaseProgress,
   recordVerdictProgress,
+  saveCaseProgress,
 } from './lib/progressStorage';
 import { isAudioEnabled, playHoverTick, playInspectPing, toggleAudioEnabled } from './lib/soundFx';
 import { parseCaseQuery, syncUrlToCase } from './lib/urlSeed';
@@ -67,6 +68,7 @@ export function App() {
   const [generatedCases, setGeneratedCases] = useState<Record<string, CaseData>>(
     initialRoute.generatedCases,
   );
+  const [saveFailed, setSaveFailed] = useState(false);
   const [progressByCase, setProgressByCase] = useState<ProgressMap>(() => loadCaseProgress());
   const [onboarding, setOnboarding] = useState<OnboardingState>(() => loadOnboardingState());
   const [isManualOpen, setIsManualOpen] = useState(false);
@@ -83,15 +85,7 @@ export function App() {
   // Recon HUD Optics & Audio State
   const [audioEnabled, setAudioEnabled] = useState<boolean>(() => isAudioEnabled());
   const [scanlinesEnabled, setScanlinesEnabled] = useState(true);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const yawDegRef = useRef<number>(0);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  const headingRef = useRef<((degrees: number) => void) | null>(null);
 
   // Persistent Live 3D Scene & Workspace Inspection State
   const [workspaceSceneMode, setWorkspaceSceneMode] = useState<'wreckage' | 'replay'>('wreckage');
@@ -189,8 +183,9 @@ export function App() {
   }, [isManualOpen, handleCloseManual, handleOpenManual]);
 
   useEffect(() => {
+    if (screen.kind !== 'workspace') setIsPlaying(false);
     syncUrlToCase(screen.kind === 'desk' ? null : (activeCase ?? null));
-  }, [screen.kind, activeCase]);
+  }, [screen.kind, activeCase, setIsPlaying]);
 
   const activePins =
     activeCase ? (pinnedByCase[activeCase.id] ?? new Set<string>()) : new Set<string>();
@@ -206,6 +201,8 @@ export function App() {
       setSelectedSubsystem(null);
       setHoveredSubsystem(null);
       setInspectedSubsystems(new Set<ComponentId>());
+      setFollowDrone(false);
+      setXrayMode(false);
       setFocusSeq(0);
       setResetCameraSeq(0);
       setIsPlaying(false);
@@ -217,7 +214,7 @@ export function App() {
 
   const handleOpenGeneratedCase = (seed: number, difficulty: Difficulty) => {
     const created = generateCase(seed, difficulty);
-    setGeneratedCases((prev) => ({ ...prev, [created.id]: created }));
+    setGeneratedCases({ [created.id]: created });
     setPreviewCase(created);
     setScreen({ kind: 'brief', caseId: created.id });
   };
@@ -274,7 +271,9 @@ export function App() {
     });
 
     setResultsByCase((prev) => ({ ...prev, [caseId]: result }));
-    setProgressByCase((prev) => recordVerdictProgress(prev, caseId, result));
+    const progress = recordVerdictProgress(progressByCase, caseId, result);
+    setProgressByCase(progress);
+    setSaveFailed(!saveCaseProgress(progress));
     setIsPlaying(false);
     setScreen({ kind: 'result', caseId });
   };
@@ -315,7 +314,7 @@ export function App() {
   }, []);
 
   const handleYawChange = useCallback((yawDeg: number) => {
-    yawDegRef.current = yawDeg;
+    headingRef.current?.(yawDeg);
   }, []);
 
   const postVerdictReview =
@@ -327,16 +326,13 @@ export function App() {
       {/* Persistent Living 3D / 2D Recon Scene Across Home, Brief, and Workspace */}
       {showPersistentBackdrop && (
         <>
-          <div className="fixed inset-0 z-0">
+          <div className={`fixed inset-0 z-0 ${
+            screen.kind === 'workspace' && isDrawerOpen ? 'lg:right-[508px] lg:bottom-[150px]' : ''
+          }`}>
             <SceneContainer
               caseData={backdropCase}
               sceneMode={screen.kind === 'workspace' ? workspaceSceneMode : 'attract'}
               previewIndex={previewIndex}
-              onSceneModeChange={(mode) => {
-                if (mode !== 'attract') {
-                  setWorkspaceSceneMode(mode);
-                }
-              }}
               headless={true}
               currentTimeSec={currentTimeSec}
               showVerdictMarkers={postVerdictReview}
@@ -364,8 +360,7 @@ export function App() {
           </div>
 
           <ReconHudOverlay
-            yawDegRef={yawDegRef}
-            elapsedSec={elapsedSec}
+            headingRef={headingRef}
             audioEnabled={audioEnabled}
             onToggleAudio={handleToggleAudio}
             scanlinesEnabled={scanlinesEnabled}
@@ -375,6 +370,12 @@ export function App() {
         </>
       )}
 
+      {saveFailed && screen.kind === 'result' && (
+        <div role="alert" className="border-b border-[#e2b753] bg-black p-3 text-center text-sm text-[#e2b753]">
+          Couldn’t save progress to this browser. Your score is available in this tab only.
+          <button className="ml-3 underline" onClick={() => setSaveFailed(!saveCaseProgress(progressByCase))}>Retry save</button>
+        </div>
+      )}
       {screen.kind === 'result' && (
         <AppHeader
           onBackToDesk={() => setScreen({ kind: 'desk' })}
@@ -444,13 +445,16 @@ export function App() {
           pinnedClueIds={activePins}
           postVerdictReview={postVerdictReview}
           dismissedGuidedWalkthrough={onboarding.dismissedGuidedWalkthrough}
-          elapsedSec={elapsedSec}
           audioEnabled={audioEnabled}
           onToggleAudio={handleToggleAudio}
           scanlinesEnabled={scanlinesEnabled}
           onToggleScanlines={() => setScanlinesEnabled((prev) => !prev)}
           sceneMode={workspaceSceneMode}
-          onSceneModeChange={setWorkspaceSceneMode}
+          onSceneModeChange={mode => {
+            setFollowDrone(false);
+            setHoveredSubsystem(null);
+            setWorkspaceSceneMode(mode);
+          }}
           activePanel={activePanel}
           onActivePanelChange={setActivePanel}
           isDrawerOpen={isDrawerOpen}
@@ -470,7 +474,11 @@ export function App() {
           force2DOnly={force2DOnly}
           onForce2DOnlyChange={setForce2DOnly}
           show2DActive={show2DActive}
-          onResetCamera={() => setResetCameraSeq((prev) => prev + 1)}
+          onResetCamera={() => {
+            setFollowDrone(false);
+            setSelectedSubsystem(null);
+            setResetCameraSeq(prev => prev + 1);
+          }}
           currentTimeSec={currentTimeSec}
           isPlaying={isPlaying}
           speed={speed}
@@ -493,12 +501,11 @@ export function App() {
         />
       )}
 
-      <FieldManualModal
-        isOpen={isManualOpen}
+      {isManualOpen && <FieldManualModal
         initialTab={manualTab}
         onClose={handleCloseManual}
         onResetWalkthrough={handleResetWalkthrough}
-      />
+      />}
     </div>
   );
 }

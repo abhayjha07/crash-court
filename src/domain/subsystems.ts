@@ -29,7 +29,7 @@ export const SUBSYSTEMS: readonly SubsystemMeta[] = [
     name: 'Propellers & Motors',
     shortName: 'Rotors / ESC',
     defaultPanel: 'vibration',
-    roleSummary: '4 brushless motors, ESCs, and carbon blades. Check FFT harmonics and PWM balance.',
+    roleSummary: '4 brushless motors, ESCs, and carbon blades. Check spectral peaks and PWM balance.',
   },
   {
     id: 'gps_module',
@@ -67,14 +67,14 @@ export const EVIDENCE_PANELS: readonly EvidencePanelMeta[] = [
     shortcut: '1',
     label: 'Flight Path & Altitude',
     shortLabel: 'Flight Path',
-    description: '2D ENU trajectory (True IMU vs GPS) and Barometric vs GPS altitude profiles.',
+    description: '2D ENU trajectory (Reference vs GPS) and Barometric vs GPS altitude profiles.',
   },
   {
     id: 'gps_imu',
     shortcut: '2',
     label: 'GPS & IMU Sensor Consistency',
     shortLabel: 'GPS / IMU Check',
-    description: 'EKF position residual, horizontal velocity, and gyro-vs-accelerometer attitude check.',
+    description: 'GPS distance from the simulated reference track, horizontal velocity, and gyro-vs-accelerometer attitude check.',
   },
   {
     id: 'message_log',
@@ -88,7 +88,7 @@ export const EVIDENCE_PANELS: readonly EvidencePanelMeta[] = [
     shortcut: '4',
     label: 'Vibration & Motor PWM',
     shortLabel: 'Vibration / PWM',
-    description: 'Frame FFT frequency spectrum and real-time M1–M4 motor command saturation.',
+    description: 'Synthetic full-log spectrum and real-time M1–M4 motor command saturation.',
   },
   {
     id: 'timeline',

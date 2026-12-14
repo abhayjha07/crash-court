@@ -179,3 +179,46 @@ describe('caseGenerator — 80+ case stress test & strict non-ambiguity across a
     }
   });
 });
+
+it('uses recorded 3D distances and sampled bins in generated evidence', () => {
+  for (const seed of [1, 42, 4821, 999999]) {
+    const drift = generateCase(seed, 'hard', 'gps_spoofing');
+    const peak = drift.frames.reduce((a,b) => a.gpsImuResidualM > b.gpsImuResidualM ? a : b);
+    const clue = drift.clues.find(c => c.panel === 'gps_imu' && c.isPrimaryEvidence)!;
+    expect(clue.summary).toContain(`${peak.gpsImuResidualM.toFixed(2)} m`);
+    expect(clue.timestamp).toBe(peak.t);
+    for (const cause of ['mechanical_fault', 'sensor_attack'] as const) {
+      const c = generateCase(seed, 'medium', cause);
+      const bin = c.vibrationSpectrum.reduce((a,b) => a.magnitudeG > b.magnitudeG ? a : b);
+      expect(c.clues.find(x => x.panel === 'vibration' && x.isPrimaryEvidence)?.summary)
+        .toContain(`${bin.freqHz} Hz (${bin.magnitudeG.toFixed(2)} g)`);
+    }
+  }
+});
+
+it('reproduces the shared medium 4821 case after unrelated generations', () => {
+  const first = generateCase(4821, 'medium');
+  generateCase(999999, 'hard');
+  const replay = generateCase(4821, 'medium');
+  expect(replay).toEqual(first);
+  expect(replay.trueCause).toBe('command_injection');
+  expect(replay.faultOnsetSec).toBe(16);
+  expect(replay.frames.at(-1)?.truePos).toEqual([26.63, 233.69, 0]);
+  expect(replay.clues.filter(c => c.isPrimaryEvidence).map(c => c.timestamp)).toEqual([16, 16.5, 16]);
+});
+
+it('rejects blanket selections and preserves clean paths across difficulties and causes', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (const seed of [1, 2, 3, 4, 4821, 999999]) {
+      const c = generateCase(seed, difficulty);
+      const score = (pins: string[]) => evaluateVerdict(c, { selectedCause: c.trueCause, pinnedClueIds: pins });
+      const all = c.clues.map(x => x.id);
+      const primary = c.clues.filter(x => x.isPrimaryEvidence).map(x => x.id);
+      expect(score([...all, ...all, 'unknown']).points.total).toBe(50);
+      expect(score(primary).points.total).toBe(100);
+      for (const id of primary) expect(score([id]).points.total).toBeGreaterThanOrEqual(60);
+      // Removing a primary from a blanket selection must not bypass the filter.
+      expect(score(all.filter(id => id !== primary[0])).points.total).toBe(50);
+    }
+  }
+});

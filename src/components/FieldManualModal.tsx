@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useModalDialog } from '../lib/useModalDialog';
+import { useId, useState } from 'react';
 import { BookOpen, Check, RotateCcw, X } from 'lucide-react';
 import { playSwitchClick } from '../lib/soundFx';
 
 interface FieldManualModalProps {
-  isOpen: boolean;
   initialTab?: 'steps' | 'causes';
   onClose: () => void;
   onResetWalkthrough: () => void;
@@ -98,60 +98,14 @@ const KEYBOARD_SHORTCUTS: ReadonlyArray<{ keys: string; label: string }> = [
 ];
 
 export function FieldManualModal({
-  isOpen,
   initialTab = 'steps',
   onClose,
   onResetWalkthrough,
 }: FieldManualModalProps) {
   const [activeTab, setActiveTab] = useState<ManualTab>(initialTab);
   const [walkthroughResetAck, setWalkthroughResetAck] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const headingId = useId();
-
-  useEffect(() => {
-    if (isOpen) {
-      setActiveTab(initialTab);
-      setWalkthroughResetAck(false);
-    }
-  }, [isOpen, initialTab]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (isOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!isOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) {
-      return;
-    }
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        dialog.close();
-      }
-    };
-    dialog.addEventListener('pointerdown', onPointerDown);
-    dialog.addEventListener('pointerup', onPointerUp);
-    return () => {
-      dialog.removeEventListener('pointerdown', onPointerDown);
-      dialog.removeEventListener('pointerup', onPointerUp);
-    };
-  }, []);
 
   const handleResetWalkthroughClick = () => {
     playSwitchClick();

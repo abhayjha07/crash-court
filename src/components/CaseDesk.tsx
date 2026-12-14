@@ -1,10 +1,10 @@
 import { useId, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, ChevronRight, Dices, Volume2, VolumeX } from 'lucide-react';
-import { MAX_SEED, MIN_SEED, normalizeCaseSeed } from '../domain/caseGenerator';
+import { MAX_SEED, MIN_SEED } from '../domain/caseGenerator';
 import type { CaseData, CaseProgressRecord, Difficulty } from '../domain/types';
 import { playHoverTick, playSwitchClick } from '../lib/soundFx';
 import { CopyCaseLinkButton } from './CopyCaseLinkButton';
-import { SignalScopeCanvas } from './SignalScopeCanvas';
+import { LogPreview } from './FlightRecorder';
 
 interface CaseDeskProps {
   cases: readonly CaseData[];
@@ -65,7 +65,8 @@ export function CaseDesk({
   const lastHoveredRowRef = useRef<number>(-1);
   const seedFieldId = useId();
 
-  const parsedSeed = normalizeCaseSeed(Number(seedInput));
+  const parsedSeed = Number(seedInput);
+  const validSeed = Number.isInteger(parsedSeed) && parsedSeed >= MIN_SEED && parsedSeed <= MAX_SEED;
   const selectedDiffMeta =
     DIFFICULTY_OPTIONS.find((d) => d.id === difficulty) ?? DIFFICULTY_OPTIONS[1]!;
 
@@ -89,7 +90,7 @@ export function CaseDesk({
   const handleGenerateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     playSwitchClick();
-    onGenerateCase(parsedSeed, difficulty);
+    if (validSeed) onGenerateCase(parsedSeed, difficulty);
   };
 
   return (
@@ -102,26 +103,24 @@ export function CaseDesk({
 
       {/* Left-Third Minimalist Recon Game Menu */}
       <div className="pointer-events-auto my-auto w-full max-w-[440px] py-3">
-        <header className="mb-6 space-y-1">
-          <h1 className="font-display text-4xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-5xl">
+        <header className="mb-3 space-y-1">
+          <h1 className="font-display text-4xl font-bold tracking-tight text-[#F2F0EA] uppercase sm:text-6xl">
             CRASH COURT
           </h1>
-          <p className="font-mono text-[11px] tracking-widest text-[#7A838E] uppercase">
-            DRONE CRASH INVESTIGATION SIMULATOR
+          <p className="font-mono text-[11px] tracking-widest text-[#abb6c2] uppercase">
+            SYNTHETIC DRONE INVESTIGATION
           </p>
-          <p className="pt-3 text-sm leading-relaxed text-[#D5DBE2]">
-            Investigate a fictional drone crash: compare flight telemetry, pin clues,
-            and choose a cause to receive a scored case debrief.
+          <p className="pt-3 text-sm leading-relaxed text-[#cdd6df]">
+            Reconstruct the last seconds of a fictional flight. Compare the logs, pin evidence and defend your verdict.
           </p>
-          <p className="pt-2 text-xs leading-relaxed text-[#A6B0BC]">
-            No uploads, account, or real flight logs needed. Choose Ghost Drift to start
-            with guidance, or generate a sample case using a seed and difficulty.
-          </p>
-          <h2 className="pt-3 font-mono text-xs font-semibold text-[#E2B753]">CHOOSE A SYNTHETIC CASE</h2>
+          <h2 className="flex justify-between pt-4 font-mono text-xs font-semibold text-[#efc26a]">
+            <span>INCIDENT FILES</span>
+            <span>{cases.filter(c => progressByCase[c.id]?.solved).length} / {cases.length} SOLVED</span>
+          </h2>
         </header>
 
         {/* Clean Hairline-Separated Case List */}
-        <nav aria-label="Crash investigation scenarios" className="divide-y divide-[#242930]/85 border-y border-[#242930]/85 bg-[#0D0F12]/55 backdrop-blur-xs">
+        <nav aria-label="Crash investigation scenarios" className="divide-y divide-[#242930]/85 border-y border-[#242930]/85 bg-[#0D0F12]/90 backdrop-blur-xs">
           {cases.map((c, index) => {
             const progress = progressByCase[c.id];
             const isActive = previewIndex === index && !proceduralExpanded;
@@ -153,13 +152,13 @@ export function CaseDesk({
                 />
 
                 <span className="flex min-w-0 items-baseline gap-2.5 font-mono">
-                  <span className="text-xs font-semibold tabular-nums text-[#7A838E]">
+                  <span className="text-xs font-semibold tabular-nums text-[#abb6c2]">
                     {num}
                   </span>
                   <span className="truncate font-display text-sm font-semibold tracking-wide text-[#F2F0EA] group-hover:text-white">
                     {displayTitle}
                   </span>
-                  <span className="text-[10px] font-medium text-[#7A838E]">
+                  <span className="text-[10px] font-medium text-[#abb6c2]">
                     · {shortDiffLabel(c.difficulty)}
                   </span>
                 </span>
@@ -179,7 +178,7 @@ export function CaseDesk({
                       {progress.bestScore}%
                     </span>
                   ) : null}
-                  <ChevronRight className="h-3.5 w-3.5 text-[#7A838E] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FF4D1A]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-[#abb6c2] transition-transform group-hover:translate-x-0.5 group-hover:text-[#FF4D1A]" />
                 </span>
               </button>
             );
@@ -213,7 +212,7 @@ export function CaseDesk({
               />
 
               <span className="flex items-baseline gap-2.5 font-mono">
-                <span className="text-xs font-semibold tabular-nums text-[#7A838E]">05</span>
+                <span className="text-xs font-semibold tabular-nums text-[#abb6c2]">05</span>
                 <span className="font-display text-sm font-semibold tracking-wide text-[#F2F0EA]">
                   GENERATE SAMPLE CASE
                 </span>
@@ -221,7 +220,7 @@ export function CaseDesk({
               </span>
 
               <ChevronRight
-                className={`h-3.5 w-3.5 text-[#7A838E] transition-transform ${
+                className={`h-3.5 w-3.5 text-[#abb6c2] transition-transform ${
                   proceduralExpanded ? 'rotate-90 text-[#E2B753]' : 'group-hover:text-[#E2B753]'
                 }`}
               />
@@ -249,7 +248,7 @@ export function CaseDesk({
                           className={`border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                             active
                               ? 'border-[#FF4D1A] bg-[#FF4D1A]/20 text-[#FF4D1A]'
-                              : 'border-[#242930] bg-[#0A0B0D] text-[#7A838E] hover:text-[#F2F0EA]'
+                              : 'border-[#242930] bg-[#0A0B0D] text-[#abb6c2] hover:text-[#F2F0EA]'
                           }`}
                         >
                           {opt.label}
@@ -270,14 +269,14 @@ export function CaseDesk({
                       max={MAX_SEED}
                       value={seedInput}
                       onChange={(e) => setSeedInput(e.target.value)}
-                      onBlur={() => setSeedInput(String(parsedSeed))}
+                      aria-invalid={!validSeed}
                       className="w-24 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-xs tabular-nums text-[#F2F0EA] focus:border-[#E2B753] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleRandomizeSeed}
                       title="Randomize seed"
-                      className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-[11px] text-[#7A838E] hover:border-[#E2B753] hover:text-[#E2B753]"
+                      className="inline-flex items-center gap-1 border border-[#242930] bg-[#0A0B0D] px-2 py-1 text-[11px] text-[#abb6c2] hover:border-[#E2B753] hover:text-[#E2B753]"
                     >
                       <Dices className="h-3 w-3" />
                       RANDOM
@@ -285,20 +284,20 @@ export function CaseDesk({
                   </div>
                 </div>
 
-                <p className="font-sans text-[11px] text-[#7A838E]">
+                <p className="font-sans text-[11px] text-[#abb6c2]">
                   {selectedDiffMeta.description} Seed: {MIN_SEED}–{MAX_SEED}; reuse it with the same difficulty to repeat a case.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <CopyCaseLinkButton
+                  {validSeed ? <CopyCaseLinkButton
                     seed={parsedSeed}
                     difficulty={difficulty}
                     label="COPY CASE LINK"
                     compact
-                  />
+                  /> : <span role="alert" className="text-xs text-[#ff926b]">Enter a whole number from 1 to 999999.</span>}
                   <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
+                    type="submit" disabled={!validSeed}
+                    className="disabled:opacity-50 inline-flex items-center gap-1.5 border border-[#FF4D1A] bg-[#FF4D1A] px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-[#0A0B0D] transition-colors hover:bg-[#ff6538]"
                   >
                     OPEN SAMPLE BRIEF
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -309,28 +308,28 @@ export function CaseDesk({
           </div>
         </nav>
 
-        {/* Sleek 2-Line Minimal Preview Below List */}
-        {!proceduralExpanded && activePreviewCase && (
-          <div className="mt-4 space-y-1 pl-1">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tracking-wider text-[#E2B753] uppercase">
+        {/* Reserve the preview so hovering a row cannot move the button under the pointer. */}
+        {!proceduralExpanded && (
+          <div className="mt-4 h-40 space-y-2">
+            {activePreviewCase ? <>
+            <div className="truncate font-mono text-[10px] tracking-wider text-[#E2B753] uppercase">
               <span>{activePreviewCase.location}</span>
-              <span className="text-[#7A838E]">//</span>
-              <span className="tabular-nums">
-                {activePreviewCase.flightDurationSec.toFixed(1)}S BLACK-BOX LOG
-              </span>
+
             </div>
-            <p className="line-clamp-2 font-sans text-xs leading-relaxed text-[#7A838E]">
+            <p className="line-clamp-2 font-sans text-xs leading-relaxed text-[#abb6c2]">
               {activePreviewCase.missionSummary}
             </p>
+            <LogPreview data={activePreviewCase} />
+            </> : <p className="text-sm text-[#bec9d4]">Choose a seed and difficulty to create a repeatable synthetic case.</p>}
           </div>
         )}
       </div>
 
       {/* Minimal Bottom Bar: Signal Scope + Manual / Audio / Simulation Footer */}
-      <footer className="pointer-events-auto flex flex-wrap items-end justify-between gap-3">
-        <SignalScopeCanvas active={false} />
+      <footer className="pointer-events-auto flex flex-wrap items-end justify-end gap-3">
 
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#7A838E]">
+
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#abb6c2]">
           <button
             type="button"
             onClick={() => {
@@ -350,7 +349,7 @@ export function CaseDesk({
             className={`hw-glass inline-flex items-center gap-1 border px-2.5 py-1 font-semibold transition-colors ${
               audioEnabled
                 ? 'border-[#E2B753]/60 text-[#E2B753]'
-                : 'text-[#7A838E] hover:text-[#F2F0EA]'
+                : 'text-[#abb6c2] hover:text-[#F2F0EA]'
             }`}
           >
             {audioEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}

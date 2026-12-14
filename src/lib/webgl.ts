@@ -8,11 +8,9 @@ export function isWebGLAvailable(): boolean {
       return false;
     }
     const gl2 = canvas.getContext('webgl2');
-    if (gl2) {
-      return true;
-    }
-    const gl1 = canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl');
-    return Boolean(gl1);
+    if (!gl2) return false;
+    gl2.getExtension?.('WEBGL_lose_context')?.loseContext();
+    return true;
   } catch {
     return false;
   }

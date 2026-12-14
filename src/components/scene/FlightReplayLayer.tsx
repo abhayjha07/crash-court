@@ -1,15 +1,15 @@
 import { useMemo, type RefObject } from 'react';
 import { Html, Line } from '@react-three/drei';
-import type { TrajectoryProjection } from '../../domain/replayMath';
-import { buildPostVerdictMarkers, interpolateTelemetryFrame } from '../../domain/replayMath';
-import type { CaseData, ComponentId } from '../../domain/types';
+import { buildPostVerdictMarkers, type TrajectoryProjection } from '../../domain/replayMath';
+import type { CaseData, ComponentId, TelemetryFrame } from '../../domain/types';
 import { ProceduralDrone, computeDroneRestElevation } from './ProceduralDrone';
 
 interface FlightReplayLayerProps {
   markerPortal: RefObject<HTMLElement>;
   caseData: CaseData;
   projection: TrajectoryProjection;
-  currentTimeSec: number;
+  interpFrame: TelemetryFrame;
+  droneRenderPos: [number, number, number];
   showGpsTrack: boolean;
   showVerdictMarkers: boolean;
   selectedSubsystem: ComponentId | null;
@@ -26,7 +26,8 @@ export function FlightReplayLayer({
   markerPortal,
   caseData,
   projection,
-  currentTimeSec,
+  interpFrame,
+  droneRenderPos,
   showGpsTrack,
   showVerdictMarkers,
   selectedSubsystem,
@@ -38,51 +39,23 @@ export function FlightReplayLayer({
   onHoverSubsystem,
   onJumpToTime,
 }: FlightReplayLayerProps) {
-  const interpFrame = useMemo(
-    () => interpolateTelemetryFrame(caseData.frames, currentTimeSec),
-    [caseData.frames, currentTimeSec],
-  );
-
-  const isImpacted = currentTimeSec >= caseData.impactSec - 0.02;
+  const currentTimeSec = interpFrame.t;
+  const isImpacted = currentTimeSec >= caseData.impactSec;
   const activeRotDeg = isImpacted ? caseData.crashSitePose.rotationDeg : interpFrame.attitudeDeg;
   const minClearanceY = computeDroneRestElevation(activeRotDeg);
 
   const trueScenePos = projection.projectPoint(interpFrame.truePos);
   const gpsScenePos = projection.projectPoint(interpFrame.gpsPos);
 
-  const droneRenderPos: [number, number, number] = [
-    trueScenePos[0],
-    Math.max(minClearanceY, trueScenePos[1]),
-    trueScenePos[2],
-  ];
-
-  // Traversed trails up to currentTimeSec
-  const { traversedTrue, traversedGps } = useMemo(() => {
-    const tPts: [number, number, number][] = [];
-    const gPts: [number, number, number][] = [];
-
-    for (let i = 0; i < caseData.frames.length; i += 1) {
-      const f = caseData.frames[i]!;
-      if (f.t <= currentTimeSec) {
-        tPts.push(projection.truePoints[i]!);
-        gPts.push(projection.gpsPoints[i]!);
-      } else {
-        break;
-      }
-    }
-
-    tPts.push(trueScenePos);
-    gPts.push(gpsScenePos);
-
-    if (tPts.length === 1) {
-      tPts.push(tPts[0]!);
-    }
-    if (gPts.length === 1) {
-      gPts.push(gPts[0]!);
-    }
-
-    return { traversedTrue: tPts, traversedGps: gPts };
-  }, [caseData.frames, projection, currentTimeSec, trueScenePos, gpsScenePos]);
+  const traversedTrue: [number, number, number][] = [];
+  const traversedGps: [number, number, number][] = [];
+  for (const [i, frame] of caseData.frames.entries()) {
+    if (frame.t >= currentTimeSec && i > 0) break;
+    traversedTrue.push(projection.truePoints[i]!);
+    traversedGps.push(projection.gpsPoints[i]!);
+  }
+  traversedTrue.push(trueScenePos);
+  traversedGps.push(gpsScenePos);
 
   const verdictMarkers = useMemo(
     () => (showVerdictMarkers ? buildPostVerdictMarkers(caseData, projection) : []),
@@ -182,8 +155,7 @@ export function FlightReplayLayer({
         shadowsEnabled={shadowsEnabled}
         overridePosition={droneRenderPos}
         overrideRotationDeg={activeRotDeg}
-        rotorsSpinning={!isImpacted}
-        scale={1.25}
+        replayTime={currentTimeSec}
         showInspectionPulse={false}
         isDamagedState={isImpacted}
         onSelectSubsystem={onSelectSubsystem}
@@ -192,6 +164,8 @@ export function FlightReplayLayer({
 
       {/* Post-Verdict Anomaly Markers (STRICTLY HIDDEN BEFORE VERDICT) */}
       {verdictMarkers.map((marker, idx) => {
+        if (marker.kind === 'peak' && marker.t === caseData.impactSec) return null;
+        const combined = marker.kind === 'impact' && verdictMarkers.some(m => m.kind === 'peak' && m.t === marker.t);
         const colorHex = marker.tone === 'red' ? '#EF4444' : '#FF4D1A';
         const tagPrefix =
           marker.kind === 'onset'
@@ -253,7 +227,7 @@ export function FlightReplayLayer({
                     : 'border-[#E2B753] bg-[#0D0F12]/90 text-[#F2F0EA]'
                 }`}
               >
-                {tagPrefix} · {marker.t.toFixed(1)}s
+                {combined ? 'PEAK / IMPACT' : tagPrefix} · {marker.t.toFixed(1)}s
               </button>
             </Html>
           </group>

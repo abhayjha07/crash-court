@@ -32,7 +32,6 @@ interface VibrationPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -46,7 +45,6 @@ export function VibrationPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: VibrationPanelProps) {
   let peakBin = spectrum[0];
@@ -76,11 +74,6 @@ export function VibrationPanel({
     .map((pwm, idx) => ({ label: `M${idx + 1}`, pwm }))
     .filter((m) => m.pwm >= MOTOR_SATURATION_THRESHOLD_PCT);
 
-  const spectrumData = spectrum.map((b) => ({
-    freqHz: b.freqHz,
-    magnitudeG: b.magnitudeG,
-  }));
-
   return (
     <div className="space-y-5 text-[#F2F0EA]">
       <PanelQuestionBanner
@@ -100,7 +93,7 @@ export function VibrationPanel({
           </div>
         </div>
         <div className="border border-[#141920] bg-[#080A0D] p-3">
-          <div className="font-mono text-[10px] text-[#A6B0BC]">FFT PEAK FREQ</div>
+          <div className="font-mono text-[10px] text-[#A6B0BC]">PEAK BIN</div>
           <div
             className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
               (peakBin?.magnitudeG ?? 0) > 0.4 ? 'text-[#FF4D1A]' : 'text-[#F2F0EA]'
@@ -128,7 +121,7 @@ export function VibrationPanel({
       <div className="border border-[#141920] bg-[#080A0D] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2630] pb-2">
           <h3 className="font-mono text-xs font-semibold tracking-wider text-[#F2F0EA] uppercase">
-            FRAME VIBRATION FFT (HZ VS G)
+            SYNTHETIC SPECTRUM · FULL LOG (Hz / g)
           </h3>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] tabular-nums">
             <span className="inline-flex items-center gap-1.5 text-[#6CA6D9]">
@@ -141,7 +134,7 @@ export function VibrationPanel({
             </span>
             <span className="inline-flex items-center gap-1.5 text-[#FF4D1A]">
               <span className="h-2 w-2 bg-[#FF4D1A]" />
-              Critical
+              High (≥0.75g)
             </span>
           </div>
         </div>
@@ -157,10 +150,13 @@ export function VibrationPanel({
 
         <div className="h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={spectrumData} margin={{ top: 10, right: 16, left: -4, bottom: 6 }}>
+            <BarChart data={spectrum} margin={{ top: 10, right: 16, left: -4, bottom: 6 }}>
               <CartesianGrid stroke="#1F2630" strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="freqHz"
+                type="number"
+                domain={[0, 'dataMax']}
+                tickCount={6}
                 stroke="#303945"
                 tick={{ fontSize: 11, fill: '#A6B0BC', fontFamily: 'IBM Plex Mono' }}
                 tickFormatter={(v: number) => `${v}`}
@@ -183,8 +179,8 @@ export function VibrationPanel({
                 labelFormatter={(label) => `${label} Hz`}
               />
               <ReferenceLine y={0.4} stroke="#FF4D1A" strokeDasharray="4 4" />
-              <Bar dataKey="magnitudeG" name="Magnitude (g)" isAnimationActive={false}>
-                {spectrumData.map((entry) => (
+              <Bar barSize={2} dataKey="magnitudeG" name="Magnitude (g)" isAnimationActive={false}>
+                {spectrum.map((entry) => (
                   <Cell
                     key={entry.freqHz}
                     fill={
@@ -309,7 +305,6 @@ export function VibrationPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
-        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>

@@ -100,3 +100,18 @@ describe('replayMath — Interpolation, Projection, and Post-Verdict Markers', (
     }
   });
 });
+
+it.each([NaN, Infinity, -Infinity])('rejects invalid replay time %s before projection', t => {
+  expect(() => interpolateTelemetryFrame(HANDCRAFTED_CASES[0]!.frames, t)).toThrow(RangeError);
+});
+
+it('keeps each reconstruction marker on the reference track at its seek time', () => {
+  for (const c of HANDCRAFTED_CASES) {
+    const projection = projectTrajectoryToScene(c.frames);
+    for (const marker of buildPostVerdictMarkers(c, projection)) {
+      const frame = interpolateTelemetryFrame(c.frames, marker.t);
+      expect(frame.t).toEqual(marker.t);
+      expect(marker.scenePos).toEqual(projection.projectPoint(frame.truePos));
+    }
+  }
+});

@@ -1,4 +1,4 @@
-import { getInvestigatorRank, isVerdictSolved } from '../domain/scoring';
+import { getInvestigatorRank, isVerdictSolved, SOLVE_SCORE_THRESHOLD } from '../domain/scoring';
 import type { CaseProgressRecord, InvestigatorRank, VerdictResult } from '../domain/types';
 
 export const PROGRESS_STORAGE_KEY = 'crash_court_progress_v1';
@@ -26,22 +26,27 @@ function parseProgressRecord(caseId: string, raw: unknown): CaseProgressRecord |
   const lastAttemptAt = raw['lastAttemptAt'];
 
   if (
+    !caseId || Object.hasOwn(Object.prototype, caseId) ||
+    raw['caseId'] !== caseId ||
     typeof bestScore !== 'number' ||
-    !Number.isFinite(bestScore) ||
+    !Number.isInteger(bestScore) ||
     bestScore < 0 ||
     bestScore > 100 ||
     !isValidRank(bestRank) ||
-    typeof solved !== 'boolean' ||
+    bestRank !== getInvestigatorRank(bestScore).rank ||
+    solved !== (bestScore >= SOLVE_SCORE_THRESHOLD) ||
     typeof attempts !== 'number' ||
-    !Number.isInteger(attempts) ||
-    attempts < 0 ||
-    typeof lastAttemptAt !== 'string'
+    !Number.isSafeInteger(attempts) ||
+    attempts < 1 ||
+    typeof lastAttemptAt !== 'string' ||
+    !Number.isFinite(Date.parse(lastAttemptAt)) ||
+    new Date(lastAttemptAt).toISOString() !== lastAttemptAt
   ) {
     return null;
   }
 
   return {
-    caseId: typeof raw['caseId'] === 'string' ? raw['caseId'] : caseId,
+    caseId,
     bestScore,
     bestRank,
     solved,
@@ -120,6 +125,5 @@ export function recordVerdictProgress(
     },
   };
 
-  saveCaseProgress(updated);
   return updated;
 }

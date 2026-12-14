@@ -42,6 +42,7 @@ export function interpolateTelemetryFrame(
     throw new Error('Cannot interpolate an empty telemetry frame list.');
   }
 
+  if (!Number.isFinite(t)) throw new RangeError('Replay time must be finite.');
   const clampedT = clamp(t, first.t, last.t);
 
   if (clampedT <= first.t || frames.length === 1) {

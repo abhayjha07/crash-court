@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnvironmentKind } from '../../domain/types';
@@ -258,6 +258,8 @@ export function CrashDiorama({
   const rimLightRef = useRef<THREE.DirectionalLight>(null);
 
   const terrainGeo = useMemo(() => buildTopoTerrainGeometry(), []);
+  useEffect(() => () => terrainGeo.dispose(), [terrainGeo]);
+  const sweep = useRef<THREE.ShaderMaterial>(null);
   const targetRimColor = useMemo(
     () => new THREE.Color(PREVIEW_RIM_COLORS[previewIndex % PREVIEW_RIM_COLORS.length] ?? '#4A78A8'),
     [previewIndex],
@@ -273,7 +275,7 @@ export function CrashDiorama({
   );
 
   useFrame(({ clock }, delta) => {
-    lidarUniforms.uTime.value = clock.getElapsedTime();
+    if (sweep.current) sweep.current.uniforms.uTime!.value = clock.elapsedTime;
 
     const rim = rimLightRef.current;
     if (rim) {
@@ -287,14 +289,15 @@ export function CrashDiorama({
       <SkyDome sceneMode={sceneMode} />
 
       {/* High-Contrast Dusk Key Light + Cool Steel-Blue Edge Rim + Low Flat Fill */}
-      <ambientLight intensity={isReplay ? 0.28 : 0.16} color={isReplay ? '#8EA4BA' : '#9AA4B2'} />
+      <directionalLight position={[-3, 5, 3]} color="#a3d6ff" intensity={isReplay ? 1.1 : 1.65} />
+      <ambientLight intensity={isReplay ? 0.5 : 0.64} color={isReplay ? '#8EA4BA' : '#9AA4B2'} />
       <hemisphereLight
-        args={[isReplay ? '#4A78A8' : '#3C4654', '#080A0D', isReplay ? 0.34 : 0.2]}
+        args={[isReplay ? '#4A78A8' : '#9bcaff', '#302a28', isReplay ? 0.55 : 0.78]}
       />
       <directionalLight
         position={isReplay ? [7, 8, 6] : [8.5, 4.2, 5.5]}
         intensity={isReplay ? 1.7 : 2.7}
-        color={isReplay ? '#DCE8F5' : '#FF8C4A'}
+        color={isReplay ? '#DCE8F5' : '#ffb683'}
         castShadow={shadowsEnabled}
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
@@ -309,8 +312,8 @@ export function CrashDiorama({
       <directionalLight
         ref={rimLightRef}
         position={[-6.8, 3.0, -5.8]}
-        intensity={sceneMode === 'attract' ? 1.55 : 1.3}
-        color={sceneMode === 'attract' ? targetRimColor : '#4A78A8'}
+        intensity={sceneMode === 'attract' ? 2.15 : 1.9}
+        color={sceneMode === 'attract' ? targetRimColor : '#72bafa'}
       />
 
       {/* Slate-Obsidian Procedural Topographic Terrain + Wireframe Contours */}
@@ -330,6 +333,7 @@ export function CrashDiorama({
         <shaderMaterial
           transparent
           depthWrite={false}
+          ref={sweep}
           uniforms={lidarUniforms}
           vertexShader={LIDAR_VERTEX_SHADER}
           fragmentShader={LIDAR_FRAGMENT_SHADER}
@@ -356,11 +360,17 @@ export function CrashDiorama({
         </mesh>
       </group>
 
-      {/* Impact Scuff Mark */}
-      <mesh rotation={[-Math.PI / 2, 0, 0.35]} position={[0.05, 0.01, -0.04]}>
-        <circleGeometry args={[0.42, 16]} />
-        <meshBasicMaterial color="#040507" transparent opacity={0.86} />
-      </mesh>
+      {!isReplay && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]}>
+          <planeGeometry args={[1.45, 1.3]} />
+          <shaderMaterial transparent depthWrite={false}
+            vertexShader={`varying vec2 vUv;
+              void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`}
+            fragmentShader={`varying vec2 vUv;
+              void main(){ float radius = length(vUv - 0.5);
+                gl_FragColor = vec4(0.0, 0.0, 0.0, 0.76 * (1.0 - smoothstep(0.04, 0.5, radius))); }`} />
+        </mesh>
+      )}
 
       {/* 5 Minimal Hardware Survey Pylons */}
       <HardwarePylon position={[1.15, 0, 1.05]} shadowsEnabled={shadowsEnabled} accent="#FF4D1A" />

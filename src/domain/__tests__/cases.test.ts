@@ -170,3 +170,24 @@ describe('Handcrafted Cases — Structural & Forensic Invariants', () => {
     expect(maxPwm).toBeGreaterThanOrEqual(88);
   });
 });
+
+describe('Recorded evidence matches the time investigators jump to', () => {
+  it('reports the first 10 m crossing and the actual peak in Ghost Drift', () => {
+    const { clues, frames } = HANDCRAFTED_CASES[0]!;
+    const clue = clues.find(c => c.panel === 'gps_imu' && c.isPrimaryEvidence)!;
+    const crossing = frames.find(f => f.gpsImuResidualM > 10)!;
+    expect(crossing.t).toBe(clue.timestamp);
+    expect(clue.summary).toContain(`${crossing.gpsImuResidualM} m`);
+    expect(clue.summary).toContain(`${Math.max(...frames.map(f => f.gpsImuResidualM))} m`);
+  });
+
+  it('reports the sampled wall ripple and spectrum peak in Phantom Roll', () => {
+    const { clues, frames, vibrationSpectrum } = HANDCRAFTED_CASES[3]!;
+    const ripple = clues.find(c => c.id === 'cc04-c4')!;
+    const sample = frames.find(f => f.t === ripple.timestamp)!;
+    expect(ripple.summary).toContain(`${sample.gpsImuResidualM} m`);
+    const peak = vibrationSpectrum.reduce((a,b) => a.magnitudeG > b.magnitudeG ? a : b);
+    expect(clues.find(c => c.id === 'cc04-c1')?.summary)
+      .toContain(`${peak.freqHz} Hz (${peak.magnitudeG.toFixed(2)} g)`);
+  });
+});

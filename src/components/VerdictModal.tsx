@@ -1,3 +1,4 @@
+import { useModalDialog } from '../lib/useModalDialog';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Bookmark, Check, Clock, FileCheck2, Lock, X } from 'lucide-react';
 import { CAUSES, getSubsystemMeta } from '../domain/subsystems';
@@ -5,7 +6,6 @@ import type { CaseData, CauseId, ClueDefinition } from '../domain/types';
 import { playSwitchClick, playVerdictThud } from '../lib/soundFx';
 
 interface VerdictModalProps {
-  isOpen: boolean;
   caseData: CaseData;
   pinnedClues: readonly ClueDefinition[];
   onClose: () => void;
@@ -15,7 +15,6 @@ interface VerdictModalProps {
 }
 
 export function VerdictModal({
-  isOpen,
   caseData,
   pinnedClues,
   onClose,
@@ -25,59 +24,17 @@ export function VerdictModal({
 }: VerdictModalProps) {
   const [selectedCause, setSelectedCause] = useState<CauseId | null>(null);
   const [isLocking, setIsLocking] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const lockTimerRef = useRef<number | null>(null);
   const headingId = useId();
   const radioGroupName = useId();
 
   useEffect(() => {
-    if (isOpen) {
-      setSelectedCause(null);
-      setIsLocking(false);
-    }
     return () => {
       if (lockTimerRef.current !== null) {
         window.clearTimeout(lockTimerRef.current);
         lockTimerRef.current = null;
       }
-    };
-  }, [isOpen, caseData.id]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return;
-    }
-    if (isOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!isOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) {
-      return;
-    }
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        dialog.close();
-      }
-    };
-    dialog.addEventListener('pointerdown', onPointerDown);
-    dialog.addEventListener('pointerup', onPointerUp);
-    return () => {
-      dialog.removeEventListener('pointerdown', onPointerDown);
-      dialog.removeEventListener('pointerup', onPointerUp);
     };
   }, []);
 
@@ -190,7 +147,7 @@ export function VerdictModal({
         {/* Step 1: 4 Cause Cards */}
         <fieldset disabled={isLocking} className="space-y-2.5">
           <legend className="font-mono text-[11px] font-bold tracking-wider text-[#7A838E] uppercase">
-            01 // Select Primary Root Cause (50 pts)
+            01 / Hypothesis · Choose one cause (50 pts)
           </legend>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {CAUSES.map((cause) => {
@@ -223,7 +180,7 @@ export function VerdictModal({
                       {isSelected && (
                         <span className="inline-flex shrink-0 items-center gap-0.5 bg-[#FF4D1A] px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#0A0B0D] uppercase">
                           <Check className="h-2.5 w-2.5" />
-                          LOCKED
+                          SELECTED
                         </span>
                       )}
                     </div>
@@ -242,21 +199,24 @@ export function VerdictModal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 font-mono text-[11px] font-bold tracking-wider text-[#7A838E] uppercase">
               <Bookmark className="h-3.5 w-3.5 text-[#E2B753]" />
-              02 // Pinned Evidence Manifest ({pinnedClues.length})
+              02 / Pinned observations ({pinnedClues.length})
             </h2>
             <span className="font-mono text-[10px] text-[#7A838E]">
-              Recall: 35 pts · Noise Discipline: 15 pts
+              Coverage · 35 pts / Relevance · 15 pts
             </span>
           </div>
 
+          <p className="text-xs text-[#bec9d4]">
+            Primary observations must be a majority of your pins and a larger share than in the full file.
+            Pinning every clue earns no evidence credit.
+          </p>
           {pinnedClues.length === 0 ? (
             <div className="flex items-start gap-2.5 border border-[#FF4D1A]/60 bg-[#FF4D1A]/10 p-3 text-xs text-[#F2F0EA]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D1A]" />
               <div>
                 <p className="font-semibold text-[#FF4D1A]">No clues currently pinned.</p>
                 <p className="mt-0.5 text-[#7A838E]">
-                  Submitting with zero clues forfeits Evidence Recall (35 pts) and Noise Discipline
-                  (15 pts). Return to the scene to pin anomalies first.
+                  A correct guess earns 50 points. Closing a case requires a correct cause and at least 60 points. Pin observations that support your hypothesis.
                 </p>
               </div>
             </div>

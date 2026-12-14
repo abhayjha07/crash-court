@@ -24,7 +24,6 @@ interface FlightPathPanelProps {
   clues: readonly ClueDefinition[];
   pinnedClueIds: ReadonlySet<string>;
   onTogglePin: (clueId: string) => void;
-  onPinTrigger?: (clue: ClueDefinition, originRect?: DOMRect) => void;
   onJumpToTime: (t: number) => void;
 }
 
@@ -39,7 +38,6 @@ export function FlightPathPanel({
   clues,
   pinnedClueIds,
   onTogglePin,
-  onPinTrigger,
   onJumpToTime,
 }: FlightPathPanelProps) {
   let minX = 0;
@@ -79,12 +77,6 @@ export function FlightPathPanel({
   const lastFrame = frames[frames.length - 1] ?? activeFrame;
   const onsetFrame = postVerdictReview ? getFrameAtTime(frames, faultOnsetSec) : undefined;
   const altSplitM = Math.abs(activeFrame.gpsAltM - activeFrame.baroAltM);
-
-  const chartData = frames.map((f) => ({
-    t: f.t,
-    baroAltM: f.baroAltM,
-    gpsAltM: f.gpsAltM,
-  }));
 
   return (
     <div className="space-y-5 text-[#F2F0EA]">
@@ -133,7 +125,7 @@ export function FlightPathPanel({
           <div className="flex items-center gap-4 font-mono text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-[#E2B753]">
               <span className="h-0.5 w-3.5 bg-[#E2B753]" />
-              True IMU
+              Reference
             </span>
             <span className="inline-flex items-center gap-1.5 text-[#6CA6D9]">
               <span className="h-0.5 w-3.5 border-t-2 border-dashed border-[#6CA6D9]" />
@@ -146,7 +138,7 @@ export function FlightPathPanel({
             viewBox={`0 0 ${svgSize} ${svgSize}`}
             className="h-60 w-full max-w-[280px]"
             role="img"
-            aria-label="Top-down flight path comparing true IMU track with GPS reported track"
+            aria-label="Top-down flight path comparing reference track with GPS reported track"
           >
             {[0.25, 0.5, 0.75].map((ratio) => {
               const pos = pad + ratio * plotSpan;
@@ -300,7 +292,7 @@ export function FlightPathPanel({
         </div>
         <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
+            <LineChart data={frames} margin={{ top: 10, right: 16, left: -2, bottom: 6 }}>
               <CartesianGrid stroke="#1F2630" strokeDasharray="3 3" />
               <XAxis
                 dataKey="t"
@@ -362,7 +354,7 @@ export function FlightPathPanel({
                 strokeDasharray="3 3"
               />
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="baroAltM"
                 name="Baro Alt (m)"
                 stroke="#E2B753"
@@ -371,7 +363,7 @@ export function FlightPathPanel({
                 isAnimationActive={false}
               />
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="gpsAltM"
                 name="GPS Alt (m)"
                 stroke="#6CA6D9"
@@ -389,7 +381,6 @@ export function FlightPathPanel({
         clues={clues}
         pinnedClueIds={pinnedClueIds}
         onTogglePin={onTogglePin}
-        onPinTrigger={onPinTrigger}
         onJumpToTime={onJumpToTime}
       />
     </div>
