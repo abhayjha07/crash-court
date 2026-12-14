@@ -35,7 +35,7 @@ For a qualifying selection, add coverage C and relevance L to get the evidence s
 
 $$
 \begin{aligned}
-C &= \operatorname{round}(35H/P) \\
+C &= \mathrm{round}(35H/P) \\
 L &= \max(0,15-7R-4B) \\
 E &= C + L
 \end{aligned}
