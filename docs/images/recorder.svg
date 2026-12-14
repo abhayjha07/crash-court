@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 382" width="1200" height="382" role="img" aria-labelledby="title desc">
+  <title id="title">CrashCourt · Flight recorder</title>
+  <desc id="desc">Plan view of a quadcopter above the synthetic position gap from Ghost Drift. The gap rises from 0.15 metres at 14 seconds to 36.26 at impact.</desc>
+  <defs>
+    <radialGradient id="light" cx=".77" cy=".42" r=".83">
+      <stop stop-color="#24323b"/><stop offset="1" stop-color="#0c1117"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#89a6b9" stroke-opacity=".14"/>
+    </pattern>
+    <pattern id="tape" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)">
+      <path d="M0 0V12" stroke="#ffb344" stroke-width="12"/>
+    </pattern>
+    <g id="blade">
+      <path d="M4 -3Q39 -16 66 -6L68 -1Q44 7 6 4Z" fill="#273943" stroke="#d4e1e3"/>
+      <path d="M56 -8L58 1" stroke="#ffb344" stroke-width="6"/>
+    </g>
+    <g id="rotor">
+      <circle r="70" stroke="#9fb4c1" stroke-opacity=".47" stroke-dasharray="3 4"/>
+      <path d="M-70 0A70 70 0 0 1 0 -70" stroke="#ffb344" stroke-width="2"/>
+      <circle r="21" fill="#101820" stroke="#d7e3e8"/>
+      <circle r="16" stroke="#ffb344" stroke-width="5" stroke-dasharray="2 3"/>
+      <use xlink:href="#blade"/><use xlink:href="#blade" transform="rotate(180)"/>
+      <circle r="9" fill="#111820" stroke="#dde8ee"/><circle r="4" fill="#ffb344"/>
+    </g>
+    <g id="arm">
+      <path d="M-9 0L-12 -42L-7 -101H7L12 -42L9 0Z" fill="#15212a" stroke="#c3d2da" stroke-width="2"/>
+      <path d="M-4 -34L-3 -93M4 -34L3 -93M-9 -66H9M-9 -70H9" stroke="#9daeb8"/>
+      <path d="M0 -32V-102" stroke="#ffb344"/>
+    </g>
+  </defs>
+  <rect width="1200" height="382" fill="url(#light)"/>
+  <rect width="1200" height="382" fill="url(#grid)"/>
+  <path d="M24 46V24H46M1154 24H1176V46M24 336V358H46M1154 358H1176V336" fill="none" stroke="#8fa3af"/>
+  <g font-family="monospace" font-size="16" letter-spacing="2" fill="#b4c5d1">
+    <rect x="56" y="56" width="68" height="12" fill="url(#tape)"/>
+    <text x="140" y="68">FLIGHT RECORDER  /  INCIDENT 01</text>
+    <text x="51" y="166" font-family="Arial,Helvetica,sans-serif" font-size="94" font-weight="900" letter-spacing="-4" fill="#f4f7fa">CRASH<tspan fill="#ffb344">COURT</tspan></text>
+    <text x="56" y="214" font-size="21" letter-spacing="0" font-family="Arial,Helvetica,sans-serif" fill="#e3e9ee">Investigate the evidence. Reconstruct the flight. Deliver your verdict.</text>
+    <path d="M56 311H656M56 260H656M336 246V320M656 246V320" stroke="#78919f" stroke-dasharray="4 5"/>
+    <path d="M56 311H336L356 310L376 308L396 304L416 300L436 294L446 291L456 288L476 282L496 275L516 268L536 261L556 256L576 251L596 248L616 246L636 245H656" fill="none" stroke="#ffb344" stroke-width="3"/>
+    <circle cx="336" cy="311" r="5" fill="#ffb344"/><circle cx="656" cy="245" r="5" fill="#ffb344"/>
+    <text x="56" y="290" font-size="14">POSITION GAP / M</text>
+    <text x="56" y="340">00 S</text><text x="311" y="340">14 S</text><text x="613" y="340">30 S</text>
+    <g transform="translate(930 190)" fill="none">
+      <circle r="173" stroke="#627988" stroke-dasharray="1 8" stroke-width="6"/>
+      <path d="M-205 0H205M0 -180V180" stroke="#89a4b5" stroke-dasharray="7 6"/>
+      <use xlink:href="#arm" transform="rotate(45)"/><use xlink:href="#arm" transform="rotate(135)"/>
+      <use xlink:href="#arm" transform="rotate(225)"/><use xlink:href="#arm" transform="rotate(315)"/>
+      <path d="M-21 -52H21L39 -28V30L22 52H-22L-39 30V-28Z" stroke="#e1ebee" stroke-width="2" fill="#111a23"/>
+      <rect x="-27" y="-32" width="54" height="64" rx="7" stroke="#91aebc"/>
+      <path d="M-17 -14H17V14H-17Z M-19 -22H19M-19 22H19" stroke="#ffb344" stroke-width="3" stroke-dasharray="3 2"/>
+      <path d="M-10 9V-9H10V9Z" fill="#ffb344"/>
+      <path d="M-9 -60L0 -72L9 -60" stroke="#ffb344" stroke-width="3"/>
+      <use xlink:href="#rotor" transform="translate(-79 -79) rotate(29)"/>
+      <use xlink:href="#rotor" transform="translate(79 -79) rotate(-56)"/>
+      <use xlink:href="#rotor" transform="translate(-79 79) rotate(-47)"/>
+      <use xlink:href="#rotor" transform="translate(79 79) rotate(18)"/>
+      <path d="M8 0H128L152 -24H210" stroke="#ffb344"/>
+      <text x="163" y="-33" fill="#ffb344">FC</text>
+    </g>
+  </g>
+</svg>

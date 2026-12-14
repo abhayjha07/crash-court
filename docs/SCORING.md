@@ -31,10 +31,14 @@ The majority rule prevents a large pile of irrelevant pins from passing in a dec
 - **Coverage** rewards finding different parts of the explanation. Round the share of primary observations to points once, using JavaScript’s `Math.round`.
 - **Relevance** starts at 15 with at least one hit. A misleading lead costs 7 and a routine observation costs 4. A deliberate decoy carries a larger penalty because it supports a competing account.
 
-For a qualifying selection the evidence subtotal is
+For a qualifying selection, add coverage C and relevance L to get the evidence subtotal E.
 
 $$
-E = \operatorname{round}\left(35\frac{H}{P}\right) + \max(0,15-7R-4B)
+\begin{aligned}
+C &= \operatorname{round}(35H/P) \\
+L &= \max(0,15-7R-4B) \\
+E &= C + L
+\end{aligned}
 $$
 
 Otherwise **E = 0**. The scorer retains raw coverage and relevance for diagnostics. The debrief shows the credited amounts and explains why a selection failed. The final score is cause points plus E. A wrong cause can earn at most 50.
