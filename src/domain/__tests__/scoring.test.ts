@@ -193,3 +193,29 @@ it('requires support even with a correct hypothesis across every fixture and pin
     }
   }
 });
+
+it('cannot close any handcrafted case by pinning the entire file', () => {
+  for (const c of HANDCRAFTED_CASES) {
+    const result = evaluateVerdict(c, { selectedCause: c.trueCause, pinnedClueIds: c.clues.map(x => x.id) });
+    expect(result.points.total, c.title).toBe(50);
+    expect(isVerdictSolved(result)).toBe(false);
+  }
+});
+
+it('accepts any clean primary, rejects a tied selection and tolerates a selective mixed file', () => {
+  const c = HANDCRAFTED_CASES[0]!;
+  const primary = c.clues.filter(x => x.isPrimaryEvidence).map(x => x.id);
+  const noise = c.clues.find(x => !x.isPrimaryEvidence)!.id;
+  const score = (ids: string[]) => evaluateVerdict(c, { selectedCause: c.trueCause, pinnedClueIds: ids });
+  for (const id of primary) expect(score([id]).points.total).toBe(77);
+  expect(score([primary[0]!, noise]).points.total).toBe(50);
+  expect(score([primary[0]!, primary[1]!, noise]).evidenceStatus).toBe('accepted');
+  expect(score([...primary, noise, noise, 'missing'])).toEqual(score([...primary, noise]));
+});
+
+it('does not invent a filtering requirement for a fixture with only primary observations', () => {
+  const base = HANDCRAFTED_CASES[0]!;
+  const c = { ...base, clues: base.clues.filter(x => x.isPrimaryEvidence) };
+  const result = evaluateVerdict(c, {selectedCause: c.trueCause, pinnedClueIds: c.clues.map(x => x.id)});
+  expect(result.points.total).toBe(100);
+});

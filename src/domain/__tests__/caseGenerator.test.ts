@@ -206,3 +206,19 @@ it('reproduces the shared medium 4821 case after unrelated generations', () => {
   expect(replay.frames.at(-1)?.truePos).toEqual([26.63, 233.69, 0]);
   expect(replay.clues.filter(c => c.isPrimaryEvidence).map(c => c.timestamp)).toEqual([16, 16.5, 16]);
 });
+
+it('rejects blanket selections and preserves clean paths across difficulties and causes', () => {
+  for (const difficulty of DIFFICULTIES) {
+    for (const seed of [1, 2, 3, 4, 4821, 999999]) {
+      const c = generateCase(seed, difficulty);
+      const score = (pins: string[]) => evaluateVerdict(c, { selectedCause: c.trueCause, pinnedClueIds: pins });
+      const all = c.clues.map(x => x.id);
+      const primary = c.clues.filter(x => x.isPrimaryEvidence).map(x => x.id);
+      expect(score([...all, ...all, 'unknown']).points.total).toBe(50);
+      expect(score(primary).points.total).toBe(100);
+      for (const id of primary) expect(score([id]).points.total).toBeGreaterThanOrEqual(60);
+      // Removing a primary from a blanket selection must not bypass the filter.
+      expect(score(all.filter(id => id !== primary[0])).points.total).toBe(50);
+    }
+  }
+});

@@ -129,6 +129,7 @@ export interface VerdictResult {
   selectedCause: CauseId;
   trueCause: CauseId;
   points: VerdictPoints;
+  evidenceStatus: 'unsupported' | 'no_majority' | 'unfiltered' | 'accepted';
   rank: InvestigatorRank;
   rankLabel: string;
   matchedPrimaryClues: ClueDefinition[];

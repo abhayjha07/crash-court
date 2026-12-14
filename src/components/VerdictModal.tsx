@@ -206,6 +206,10 @@ export function VerdictModal({
             </span>
           </div>
 
+          <p className="text-xs text-[#bec9d4]">
+            Primary observations must be a majority of your pins and a larger share than in the full file.
+            Pinning every clue earns no evidence credit.
+          </p>
           {pinnedClues.length === 0 ? (
             <div className="flex items-start gap-2.5 border border-[#FF4D1A]/60 bg-[#FF4D1A]/10 p-3 text-xs text-[#F2F0EA]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D1A]" />

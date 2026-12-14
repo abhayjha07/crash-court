@@ -180,6 +180,13 @@ export function ResultScreen({
   const precisionPct =
     MAX_PRECISION_POINTS > 0 ? (result.points.precision / MAX_PRECISION_POINTS) * 100 : 0;
 
+  const evidenceAccepted = result.evidenceStatus === 'accepted';
+  const feedback = {
+    unsupported: 'Pin a primary observation that supports your hypothesis.',
+    no_majority: 'Routine and misleading observations equal or outnumber primary matches. Remove unrelated pins.',
+    unfiltered: 'Your selection is no more focused than the full file. Remove routine or misleading pins.',
+    accepted: 'Your pins favor primary observations over unrelated ones.',
+  };
   const flaggedNoise = [...result.flaggedRedHerrings, ...result.extraBenignClues];
 
   return (
@@ -243,15 +250,15 @@ export function ResultScreen({
           <p>
             {result.causeCorrect ? 'Cause matched' : 'Cause missed'} · {result.points.cause}/{MAX_CAUSE_POINTS} points.
             You pinned {result.matchedPrimaryClues.length} of {result.matchedPrimaryClues.length + result.missedPrimaryClues.length} primary
-            observations for {result.points.recall}/{MAX_RECALL_POINTS} coverage points.
+            observations and {flaggedNoise.length} unrelated observations.
           </p>
-          <p>
-            {result.matchedPrimaryClues.length === 0 ? 'Relevance requires a primary observation.' : (
-              <>Relevance starts at {MAX_PRECISION_POINTS}. Deductions include {result.flaggedRedHerrings.length} misleading
-              clues × {RED_HERRING_PENALTY} and {result.extraBenignClues.length} routine clues × {EXTRA_BENIGN_PENALTY}.
-              The minimum is zero.</>
-            )}
+          <p className={evidenceAccepted ? 'text-[#86dca2]' : 'text-[#efc26a]'}>
+            Evidence credit · {result.points.total - result.points.cause}/50. {feedback[result.evidenceStatus]}
           </p>
+          {evidenceAccepted && <p>
+            Coverage earns {result.points.recall}/{MAX_RECALL_POINTS}. Relevance starts at {MAX_PRECISION_POINTS} and
+            loses {RED_HERRING_PENALTY} per misleading clue and {EXTRA_BENIGN_PENALTY} per routine clue, down to zero.
+          </p>}
           <p>A correct cause and {SOLVE_SCORE_THRESHOLD} points close the case. This score compares your choices
             with a synthetic answer key. It measures neither diagnostic confidence nor real-world proficiency.</p>
           <p className="text-xs text-[#abb6c2]">Replay follows synthetic samples. Flight dynamics and collision forces are not modeled.</p>
@@ -319,13 +326,13 @@ export function ResultScreen({
             <div className="flex items-center justify-between text-xs">
               <span className="font-mono text-[#7A838E]">EVIDENCE RECALL</span>
               <span className="font-mono font-bold tabular-nums text-[#3FB950]">
-                {result.points.recall} / {MAX_RECALL_POINTS}
+                {evidenceAccepted ? result.points.recall : 0} / {MAX_RECALL_POINTS}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden border border-[#242930] bg-[#0D0F12]">
               <div
                 className="h-full bg-[#3FB950] transition-all"
-                style={{ width: `${recallPct}%` }}
+                style={{ width: `${evidenceAccepted ? recallPct : 0}%` }}
               />
             </div>
           </div>
@@ -334,13 +341,13 @@ export function ResultScreen({
             <div className="flex items-center justify-between text-xs">
               <span className="font-mono text-[#7A838E]">NOISE DISCIPLINE</span>
               <span className="font-mono font-bold tabular-nums text-[#5B8FB9]">
-                {result.points.precision} / {MAX_PRECISION_POINTS}
+                {evidenceAccepted ? result.points.precision : 0} / {MAX_PRECISION_POINTS}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden border border-[#242930] bg-[#0D0F12]">
               <div
                 className="h-full bg-[#5B8FB9] transition-all"
-                style={{ width: `${precisionPct}%` }}
+                style={{ width: `${evidenceAccepted ? precisionPct : 0}%` }}
               />
             </div>
           </div>
