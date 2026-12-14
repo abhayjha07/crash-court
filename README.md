@@ -1,5 +1,8 @@
 ![CrashCourt — Investigate the evidence. Reconstruct the flight. Deliver your verdict.](docs/images/recorder.svg)
 
+[![Launch CrashCourt — Live Demo](docs/images/launch.svg)](https://crashcourt.netlify.app/)
+
+[![Netlify deployment status](https://api.netlify.com/api/v1/badges/e577edf4-6c5f-4fef-94e6-f4fbee4cf5aa/deploy-status)](https://app.netlify.com/sites/crashcourt/deploys)
 [![Crash Court checks](https://github.com/abhayjha07/crash-court/actions/workflows/checks.yml/badge.svg?branch=feature%2Fcrashcourt-engineering-overhaul)](https://github.com/abhayjha07/crash-court/actions/workflows/checks.yml)
 [![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-34526b?labelColor=222a32)](tsconfig.json)
 [![React 19](https://img.shields.io/badge/React-19-34526b?labelColor=222a32)](package.json)
@@ -7,7 +10,7 @@
 
 **CrashCourt** is a browser game about investigating drone crashes. Inspect the aircraft, compare five views of its flight record and decide which observations support a root cause. Four authored incidents and a seeded generator use entirely **synthetic data**.
 
-[Run locally](#run-locally) · [First case](#ghost-drift) · [Gallery](#gallery) · [Architecture](#architecture) · [Scoring](#scoring) · [Performance](#performance) · [Tests](#verification)
+[Live Demo](https://crashcourt.netlify.app/) · [Run locally](#run-locally) · [First case](#ghost-drift) · [Gallery](#gallery) · [Architecture](#architecture) · [Scoring](#scoring) · [Performance](#performance) · [Tests](#verification)
 
 ![Orbiting the procedural quadcopter, revealing its internals and selecting the flight controller](docs/images/demos/inspect.gif)
 
